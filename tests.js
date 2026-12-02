@@ -72,6 +72,67 @@ act(late, 'pick', 'small');
 assert.equal(Engine.plans(late).some(plan => plan.kind === 'project'), false);
 assert.deepEqual(Engine.restore(Engine.snapshot(late)), late);
 assert.equal(Engine.restore({ week: template, moves: [['pick', 'full']] }), null);
+const legacyWeek = { ...template, version: 2 };
+const legacyRun = Engine.restore({ week: legacyWeek, moves: [['decide', 1], ['plan'], ['pick', 'small']] });
+assert.deepEqual(Engine.snapshot(legacyRun).week, legacyWeek);
+assert.equal(total(legacyRun), 1);
+
+const guidedWeek = Engine.makeWeek('jay', 'starter');
+assert.equal(Engine.makeWeek('ari', 'starter'), null);
+assert.equal(Engine.start({ ...guidedWeek, version: 2 }), null);
+const guided = Engine.start(guidedWeek);
+const guidedLate = Engine.start(guidedWeek);
+assert.equal(Engine.card(guided).choices.length, 2);
+assert.equal(Engine.dispatch(guided, 'decide', 2), false);
+act(guidedLate, 'decide', 0);
+act(guidedLate, 'plan');
+assert.equal(Engine.dispatch(guidedLate, 'pick', 'full'), false);
+assert.deepEqual(Engine.plans(guidedLate).map(option => option.id), ['small', 'full', 'prepare']);
+act(guidedLate, 'pick', 'small');
+assert.deepEqual(guidedLate.progress, [1, 0, 0]);
+act(guidedLate, 'next');
+assert.deepEqual(guidedLate.notes[0].cues, ['tired', 'distracted']);
+act(guided, 'decide', 1);
+assert.equal(Engine.plans(guided).find(option => option.id === 'full').cost, 2);
+assert.equal(Engine.dispatch(guided, 'pick', 'full'), false);
+act(guided, 'plan');
+act(guided, 'pick', 'full');
+assert.equal(guided.last.stageComplete, true);
+assert.equal(guided.last.steps, 2);
+act(guided, 'next');
+for (let day = 2; day <= 7; day++) {
+  act(guided, 'pass');
+  act(guided, 'plan');
+  const full = Engine.plans(guided).find(option => option.id === 'full');
+  if (full) act(guided, 'pick', 'full');
+  if (day === 6) {
+    assert.match(Engine.plans(guided).find(option => option.id === 'showcase').label, /Playtest/);
+    act(guided, 'pick', 'showcase');
+    assert.equal(guided.last.share, 'finished');
+    assert.equal(Engine.dispatch(guided, 'pick', 'showcase'), false);
+  }
+  act(guided, 'next');
+}
+assert.equal(total(guided), 6);
+assert.deepEqual(Engine.restore(Engine.snapshot(guided)), guided);
+assert.deepEqual(Engine.start(guided.week).week, guidedWeek);
+
+for (const share of ['draft', 'idea', null]) {
+  const run = Engine.start(guidedWeek);
+  for (let day = 1; day <= 7; day++) {
+    act(run, 'pass');
+    act(run, 'plan');
+    if (day === 1 && share === 'draft') act(run, 'pick', 'small');
+    if (day === 6 && share) {
+      act(run, 'pick', 'showcase');
+      assert.equal(run.last.share, share);
+    }
+    if (day === 7) assert.equal(Engine.dispatch(run, 'pick', 'showcase'), false);
+    act(run, 'next');
+  }
+  assert.equal(run.log.find(entry => entry.share)?.share ?? null, share);
+  assert.deepEqual(Engine.restore(Engine.snapshot(run)), run);
+}
 
 const sample = { id: 'custom-example', title: '<em>A fictional card</em>', situation: 'Plans change after school.',
   choices: [{ pattern: 'prepare', cost: 1 }, { pattern: 'space', cost: 0 }] };

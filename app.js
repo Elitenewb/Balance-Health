@@ -16,16 +16,22 @@ const stored = read(saveKey);
 const old = read('balance-v1');
 let state = Engine.restore(stored?.current);
 let screen = state ? 'game' : 'home';
-let selected = state?.person.id ?? null;
 let mode = 'standard';
 let journalA = 0;
 let journalB = 1;
 let sound = stored?.sound === true;
 let currentSound = null;
 let workshopMessage = '';
-let played = stored?.played === true || Boolean(state);
 let custom = list(stored?.custom).slice(0, 20).map(Engine.customCard).filter(Boolean);
 const pastRuns = list(stored?.past).slice(0, 10).map(Engine.restore).filter(run => run?.phase === 'summary');
+const finishedRuns = [state, ...pastRuns].filter(run => run?.phase === 'summary');
+let starterFinished = stored?.starterFinished === true || finishedRuns.some(run => run.week.mode === 'starter');
+let standardFinished = stored?.standardFinished === true ||
+  finishedRuns.some(run => run.week.version >= 3 && run.week.mode === 'standard' && !run.week.custom);
+let selected = starterFinished ? state?.person.id ?? 'jay' : 'jay';
+const blocks = count => count + (count === 1 ? ' block' : ' blocks');
+const projectSteps = progress => progress.reduce((sum, value) => sum + value, 0);
+const roughCues = new Set(['tired', 'distracted', 'sore', 'worried', 'disconnected']);
 
 function read(key) {
   try {
@@ -41,7 +47,7 @@ function read(key) {
 function save() {
   try {
     localStorage.setItem(saveKey, JSON.stringify({ current: state ? Engine.snapshot(state) : null,
-      past: pastRuns.map(Engine.snapshot), sound, played, custom }));
+      past: pastRuns.map(Engine.snapshot), sound, starterFinished, standardFinished, custom }));
     disk = true;
   } catch {
     disk = false;
@@ -121,26 +127,34 @@ function home() {
       <div class="hero-copy"><p class="kicker"><span></span> A LIFE STRATEGY GAME</p>
         <h1>Growing up is<br><em>complicated.</em></h1>
         <p>Guide a character through seven days of plans, surprises and things worth making.</p>
-        <div class="actions"><a class="primary" href="#pick">Choose a character <span aria-hidden="true">↓</span></a>${continuation}</div>
+        <div class="actions"><a class="primary" href="#pick">${starterFinished ? 'Choose a character' : 'Meet Jay'} <span aria-hidden="true">↓</span></a>${continuation}</div>
       </div>
       <div class="hero-art">${art('cover', { eager: true })}</div>
     </section>
     <section class="pick-area" id="pick" aria-labelledby="pick-title">
-      <div class="section-heading"><div><h2 id="pick-title">Choose your character</h2><p>Everyone has something they want to make.</p></div>
-      <div class="actions compact">${button('Past journeys', 'past')}${button('Card workshop', 'workshop')}</div></div>
+      <div class="section-heading"><div><h2 id="pick-title">${starterFinished ? 'Choose your character' : 'Start with Jay'}</h2>
+        <p>${starterFinished ? 'Try another project or take Jay through a new week.' : 'Build a co-op level. Finish Jay’s guided week to unlock four more characters.'}</p></div>
+      <div class="actions compact">${state || bank().length || oldJournals().length ? button('Past journeys', 'past') : ''}
+        ${starterFinished || custom.length ? button('Card workshop', 'workshop') : ''}</div></div>
       <div class="character-grid">
-        ${CHARACTERS.map(person => `<button type="button" class="character" data-action="select:${person.id}" aria-pressed="${selected === person.id}">
-          <span class="character-art">${art(person.id)}<span class="portrait-arrow" aria-hidden="true">↗</span></span>
-          <span class="character-info"><strong>${person.name}</strong><span>${person.project}</span></span>
-        </button>`).join('')}
+        ${[...CHARACTERS].sort((a, b) => Number(b.id === 'jay') - Number(a.id === 'jay')).map(person => {
+          const locked = !starterFinished && person.id !== 'jay';
+          return `<button type="button" class="character" data-action="select:${person.id}" aria-pressed="${selected === person.id}"
+            ${locked ? 'disabled' : ''}>
+            <span class="character-art">${art(person.id)}<span class="portrait-arrow" aria-hidden="true">${locked ? '🔒' : '↗'}</span></span>
+            <span class="character-info"><strong>${person.name}</strong><span>${person.project}</span>
+              ${locked ? '<span class="character-status">Locked</span>' : ''}</span>
+          </button>`;
+        }).join('')}
       </div>
       <div class="launch">
-        <div class="modes" role="group" aria-label="Choose a week">
+        ${starterFinished ? `<div class="modes" role="group" aria-label="Choose a week">
           ${button('Standard week', 'mode:standard', 'mode', `aria-pressed="${mode === 'standard'}"`)}
-          ${button('Busy week', 'mode:challenge', 'mode', `aria-pressed="${mode === 'challenge'}"`)}
+          ${button(standardFinished ? 'Busy week' : 'Busy week · Locked', 'mode:challenge', 'mode',
+            `aria-pressed="${mode === 'challenge'}" ${standardFinished ? '' : 'disabled'}`)}
         </div>
-        <p>${mode === 'challenge' ? 'Less spare time on Wednesday and Friday.' : 'Three blocks of spare time per day.'}</p>
-        ${button(selected ? 'Start ' + CHARACTERS.find(person => person.id === selected).name + '’s week →' : 'Start the week →', 'start', 'primary', selected ? '' : 'disabled')}
+        <p>${mode === 'challenge' ? 'Two blocks on Wednesday and Friday.' : standardFinished ? 'Three spare-time blocks a day.' : 'Finish a standard week to unlock Busy Week.'}</p>` : ''}
+        ${button(starterFinished ? 'Start ' + CHARACTERS.find(person => person.id === selected).name + '’s week →' : 'Play Jay’s guided week →', 'start', 'primary')}
       </div>
     </section>`;
 }
@@ -148,7 +162,7 @@ function home() {
 function tokens(time, budget) {
   return `<div class="time" aria-label="${time} of ${budget} spare-time blocks left">
     <span class="token-row" aria-hidden="true">${Array.from({ length: budget }, (_, i) => `<i class="${i < time ? 'filled' : ''}"></i>`).join('')}</span>
-    <strong>${time} ${time === 1 ? 'block' : 'blocks'} left</strong></div>`;
+    <strong>${blocks(time)} left</strong></div>`;
 }
 
 function rail() {
@@ -157,54 +171,69 @@ function rail() {
     <ol class="days" aria-label="Week progress">${weekdays.map((day, i) =>
       `<li ${i + 1 === state.day ? 'aria-current="step"' : ''} class="${i + 1 < state.day ? 'done' : ''}">${day}</li>`).join('')}</ol>
     ${tokens(state.time, state.week.budgets[state.day - 1])}
-    <a class="mobile-project" href="#project-name">${state.person.name} · ${state.person.project} <span aria-hidden="true">↓</span></a></div>`;
+    <a class="mobile-project" href="#project-name">${state.person.name}’s project <span>${projectSteps(state.progress)} / 6 steps ↓</span></a></div>`;
+}
+
+function phaseRail() {
+  return `<ol class="phase-rail" aria-label="Today’s steps">${[
+    ['event', 'Choose a response'], ['feedback', 'See what changed'], ['plan', 'Use your blocks']
+  ].map(([phase, label], i) => `<li ${state.phase === phase ? 'aria-current="step"' : ''}>
+    <span aria-hidden="true">${i + 1}</span>${label}</li>`).join('')}</ol>`;
 }
 
 function cueChip(code) {
   const [dimension, label] = CUES[code];
-  return `<span class="cue cue-${dimension}"><span aria-hidden="true"></span><strong>${esc(label)}</strong>
+  return `<span class="cue cue-${dimension}${roughCues.has(code) ? ' cue-challenge' : ''}"><span aria-hidden="true"></span><strong>${esc(label)}</strong>
     <small>${DIMENSIONS[dimension][0]}</small></span>`;
 }
 
-function stageList(person, progress) {
+function stageList(person, progress, day) {
+  const activeStage = progress.findIndex(value => value < 2);
   return `<ol class="milestones">${person.stages.map(([name], i) => {
     const current = progress[i];
-    return `<li class="${current === 2 ? 'complete' : ''}"><span>${esc(name)}</span>
+    const active = day && i === activeStage && day >= Engine.stageDays[i];
+    return `<li class="${current === 2 ? 'complete' : active ? 'active' : ''}" ${active ? 'aria-current="step"' : ''}>
+      <span>${current === 2 ? '<span class="stage-check" aria-hidden="true">✓ </span>' : ''}${esc(name)}</span>
       <span class="steps"><span class="visually-hidden">${current} of 2 steps</span>
         <i aria-hidden="true" class="${current >= 1 ? 'on' : ''}"></i><i aria-hidden="true" class="${current === 2 ? 'on' : ''}"></i>
       </span></li>`;
   }).join('')}</ol>`;
 }
 
-function artifact(person, progress, big = false) {
+function artifact(person, progress, big = false, revealed = -1) {
   return `<div class="artifact ${big ? 'artifact-big' : ''}">
       ${art(person.artifact)}
-      <div class="artifact-stages" aria-hidden="true">${progress.map(count => `<i class="piece-${count}"></i>`).join('')}</div>
+      <div class="artifact-stages" aria-hidden="true">${progress.map((count, i) =>
+        `<i class="piece-${count}${i === revealed ? ' just-revealed' : ''}"></i>`).join('')}</div>
     </div>`;
 }
 
 function dock() {
   const current = Object.values(state.conditions);
   const forecast = Engine.forecast(state);
+  const guided = state.week.mode === 'starter';
   return `<aside class="dock">
     <section class="panel project-dock" aria-labelledby="project-name">
       <div class="person">${art(state.person.id, { eager: false })}<span><strong>${state.person.name}</strong><small>Weekly project</small></span></div>
       <h2 id="project-name" tabindex="-1">${state.person.project}</h2>
-      ${artifact(state.person, state.progress)}${stageList(state.person, state.progress)}
-      ${forecast.nextStage ? `<p class="upcoming">Coming up ${weekdays[forecast.nextStage.day - 1]} <strong>${esc(forecast.nextStage.name)}</strong></p>` : ''}
-      ${state.day === forecast.openTableDay - 1 ? '<p class="upcoming"><strong>Saturday open table.</strong> Bring an idea or a draft.</p>' : ''}
+      ${artifact(state.person, state.progress, false, state.last?.stage)}
+      <div class="project-meter"><span>Project progress</span><strong>${projectSteps(state.progress)} / 6 steps</strong></div>
+      ${stageList(state.person, state.progress, state.day)}
+      ${state.day < forecast.openTableDay ? `<p class="upcoming"><strong>Saturday</strong> · ${guided ? 'Playtest the level' : 'Share at the open table'}</p>` : ''}
     </section>
-    <section class="panel conditions"><h2>What’s affecting today</h2>
+    ${!guided || state.day > 1 ? `<section class="panel conditions"><h2>What’s affecting today</h2>
       ${current.length ? current.map(condition => cueChip(condition.code)).join('') : '<p>Things are fairly steady today.</p>'}
-    </section>
+    </section>` : ''}
     ${button('Open decision journal', 'journal', 'secondary journal-button')}
   </aside>`;
 }
 
-function choice(label, cost, preview, action, disabled = false, cls = '') {
+function choice(item, action, cls = '', detail = '') {
+  const disabled = item.cost > state.time;
   return `<button type="button" class="choice ${cls}" data-action="${action}" ${disabled ? 'disabled' : ''}>
-    <span><strong>${esc(label)}</strong><small>${esc(preview)}</small></span>
-    <span class="cost">${cost === 0 ? 'Free' : cost + (cost === 1 ? ' block' : ' blocks')}</span>
+    <span><strong>${esc(item.label)}</strong><small>${esc(detail || item.preview)}</small></span>
+    <span class="choice-meta"><span class="cost">${item.cost === 0 ? 'Free' : blocks(item.cost)}</span>
+      <small>${disabled ? 'Needs more time' : blocks(state.time - item.cost) + ' left'}</small></span>
   </button>`;
 }
 
@@ -213,22 +242,22 @@ function chain(steps) {
     `<li><span>${esc(step)}</span></li>`).join('')}</ol>`;
 }
 
-function notice(entry, label) {
-  return `<div class="notice">
-    ${label ? `<span class="kicker">${esc(label)}</span>` : ''}
-    <strong>${esc(entry.title)}</strong><p>${esc(entry.text)}</p>
-    ${entry.chain?.length ? chain(entry.chain) : ''}
-  </div>`;
+function cueRow(codes) {
+  return codes.length ? `<div class="cue-row">${codes.map(cueChip).join('')}</div>` : '';
 }
 
-function circumstanceNotes() {
-  return state.notes.map(note => notice(note, note.kind === 'delayed' ? 'From yesterday' :
-    note.kind === 'outside' ? 'Outside your control' : 'What happened')).join('');
+function dayNotes() {
+  const delayed = state.notes.filter(note => note.kind === 'delayed');
+  return delayed.length ? `<section class="carryover" aria-label="From yesterday">${delayed.map(note =>
+    `<div class="carryover-item ${note.cues.some(code => roughCues.has(code)) ? 'has-challenge' : ''}">
+      <span class="kicker">From yesterday</span><strong>${esc(note.title)}</strong>
+      <p>${esc(note.text)}</p>${cueRow(note.cues)}</div>`).join('')}</section>` : '';
 }
 
 function eventView() {
   const card = Engine.card(state);
   const image = card.category === 'custom' ? 'routine' : card.category;
+  const firstDay = state.week.mode === 'starter' && state.day === 1;
   return `<section class="panel scene readable">
      <div class="scene-banner">
       ${art(image, { eager: true })}
@@ -239,54 +268,119 @@ function eventView() {
       </div>
      </div>
      <div class="scene-body">
-        ${circumstanceNotes()}
-        <div class="prompt"><h2>What will ${state.person.name} do?</h2>
-         ${state.day === 1 ? '<p>Blocks are spare time. Basic care and support are free.</p>' : ''}</div>
-        <div class="choice-list">${card.choices.map((item, i) =>
-          choice(item.label, item.cost, item.preview, 'decide:' + i, item.cost > state.time)).join('')}</div>
-        <div class="subactions">${button('Pass this card', 'pass', 'quiet')}${button('Help with this situation', 'help', 'quiet')}</div>
+        ${firstDay ? '<p class="mission"><strong>Jay’s goal</strong> Build all 3 parts and playtest the level on Saturday.</p>' : ''}
+        ${dayNotes()}
+        ${card.opening ? `<p class="scene-context">${card.category === 'outside' ? '<strong>Outside your control</strong> ' : ''}
+          ${esc(card.opening.text)}</p>` : ''}
+        <div class="decision-zone">
+          <div class="prompt"><h2>What will ${state.person.name} do?</h2>
+            ${firstDay ? '<p>Blocks are spare time. Save 2 to map the whole level today.</p>' : ''}</div>
+          <div class="choice-list">${card.choices.map((item, i) => choice(item, 'decide:' + i)).join('')}</div>
+          <div class="subactions">${button('Skip this situation', 'pass', 'quiet')}${button('Get help', 'help', 'quiet')}</div>
+        </div>
      </div>
    </section>`;
 }
 
+function projectFit(options) {
+  const full = options.find(option => option.id === 'full');
+  if (!state.time && options.some(option => option.kind === 'project')) {
+    return `<p class="fit blocked"><strong>No project time left today.</strong>
+      ${state.day < 7 ? 'The stage will be here tomorrow.' : ''}</p>`;
+  }
+  if (!full) return '';
+  const link = Engine.connection(state, full);
+  const reason = full.reason && CUES[full.reason.code][1];
+  const title = full.cost > state.time
+    ? 'Only one project step fits today'
+    : full.cost === 1 ? 'Two project steps fit in 1 block' : 'Two project steps take 2 blocks';
+  return `<div class="fit ${full.cost > state.time ? 'blocked' : full.cost === 1 ? 'boost' : ''}">
+    <strong>${title}</strong>${full.cost > state.time ? '<p>The full session needs 2 blocks. A small step takes 1.</p>' :
+      reason ? `<p>${esc(reason)} · ${esc(full.preview)}</p>` : ''}
+    ${link ? `<details><summary>See the connection</summary>${chain(link.steps)}</details>` : ''}
+    </div>`;
+}
+
+function tomorrowEffect(entry) {
+  const pending = state.pending.find(effect => effect.cause === entry.id);
+  if (!pending) return '';
+  const challenging = pending.cues.some(code => roughCues.has(code));
+  const known = pending.cues.includes('tired') && pending.cues.includes('distracted');
+  return `<div class="tomorrow-effect ${challenging ? 'has-challenge' : ''}">
+    <span class="kicker">${state.day === 7 ? 'After Sunday' : 'Tomorrow'}</span>
+    <strong>${esc(known ? 'Less sleep → low energy → harder to focus' : pending.text)}</strong>
+    </div>`;
+}
+
 function feedbackView() {
   const last = state.last;
-  const pending = state.pending.find(entry => entry.cause === last.id);
+  const options = Engine.plans(state);
   return `<section class="panel scene feedback readable">
-    <div class="feedback-art">${art(Engine.card(state).category === 'custom' ? 'routine' : Engine.card(state).category)}</div>
     <div class="scene-body">
-      <p class="kicker">What happened</p><h1 tabindex="-1">${esc(last.title)}</h1>
-      <p class="lead">${esc(last.text)}</p>
-      ${last.cues.length ? `<div class="cue-row">${last.cues.map(cueChip).join('')}</div>` : ''}
-      ${pending ? '<div class="notice"><strong>Watch for this tomorrow</strong><p>Some effects take time to show up.</p></div>' : ''}
-      <div class="actions">${button('Plan the rest of today →', 'plan', 'primary')}${button('Help & support', 'help', 'secondary')}</div>
+      <p class="kicker">Your choice</p><h1 tabindex="-1">${esc(last.title)}</h1>
+      <div class="result-box">
+        <div class="result-heading"><h2>What changed</h2><span>${last.cost ? '−' + blocks(last.cost) : 'No blocks used'} · ${blocks(state.time)} left</span></div>
+        <p>${esc(last.text)}</p>
+        ${cueRow(last.cues)}
+      </div>
+      ${tomorrowEffect(last)}
+      ${projectFit(options)}
+      <div class="actions">${button(state.time ? 'Use your remaining blocks →' : 'Wrap up today →', 'plan', 'primary')}</div>
     </div>
   </section>`;
+}
+
+function planFeedback(last) {
+  if (last.kind === 'project') {
+    const finished = state.progress.every(value => value === 2);
+    return `<div class="build-feedback" tabindex="-1">
+      ${artifact(state.person, state.progress, false, last.stage)}
+      <div><p class="kicker">+${last.steps} project ${last.steps === 1 ? 'step' : 'steps'}</p>
+        <strong>${finished ? 'Project complete!' : last.stageComplete ? esc(state.person.stages[last.stage][0]) + ' ✓' : 'New piece revealed'}</strong>
+        <p>${esc(last.text)}</p>
+      </div>
+    </div>`;
+  }
+  return `<div class="result-box activity-feedback" tabindex="-1">
+    <div class="result-heading"><h2>${esc(last.title)}</h2><span>−${blocks(last.cost)}</span></div>
+    <p>${esc(last.text)}</p>${cueRow(last.cues)}
+  </div>${tomorrowEffect(last)}`;
 }
 
 function planView() {
   const options = Engine.plans(state);
   const projectOptions = options.filter(option => option.kind === 'project');
   const leisure = options.filter(option => option.kind === 'activity');
-  const link = Engine.connection(state, options.find(option => option.id === 'full'));
   const forecast = Engine.forecast(state);
   const last = state.last;
+  const share = leisure.find(option => option.id === 'showcase');
+  const standard = state.week.mode !== 'starter';
+  const nextDay = state.day === 7 ? 'See how the week went →' : 'Start ' + weekdays[state.day] + ' →';
   return `<section class="panel scene readable plan">
     <div class="scene-body">
-      <p class="kicker">Spare time</p><h1 tabindex="-1">What fits today?</h1>
-      <p class="lead">${state.time ? 'Use your remaining blocks on plans that matter to ' + state.person.name + '.' : 'You’ve used today’s spare time. Ready to move on?'}</p>
-      ${last && ['activity', 'project'].includes(last.kind) ? notice(last, 'You made time for this') : ''}
-      ${link && state.time > 0 ? `<div class="notice link"><strong>Why today’s plan is different</strong>${chain(link.steps)}</div>` : ''}
+      <p class="kicker">Today’s plan</p><h1 tabindex="-1">${state.time ? `You have ${blocks(state.time)} left` : 'Today’s blocks are used'}</h1>
+      ${last && ['activity', 'project'].includes(last.kind) ? planFeedback(last) : ''}
+      ${state.day === forecast.openTableDay && !state.used.includes('showcase') ? `<p class="mission open-table">
+        <strong>Open table · Today only</strong> ${share && state.time ? 'Leave 1 block to get feedback on what you bring.' : 'The open table needs 1 block.'}</p>` : ''}
       ${state.time > 0 ? `<div class="plan-grid">
-        ${projectOptions.length ? `<div><h2>Work on the project</h2><div class="choice-list">${projectOptions.map(item =>
-          choice(item.label, item.cost, item.preview, 'pick:' + item.id, item.cost > state.time, 'project-choice')).join('')}</div></div>` : ''}
-        ${leisure.length ? `<div><h2>Do something else</h2><div class="choice-list">${leisure.map(item =>
-          choice(item.label, item.cost, item.preview, 'pick:' + item.id)).join('')}</div></div>` : ''}
+        ${projectOptions.length ? `<section class="plan-section build-zone"><h2>${esc(state.person.stages[projectOptions[0].stage][0])}</h2>
+          ${projectFit(projectOptions)}
+          <div class="choice-list">${projectOptions.map(item =>
+            choice(item, 'pick:' + item.id, 'project-choice', item.steps === 1 && state.progress[item.stage] === 0
+              ? '+1 step · Reveal part of the picture'
+              : `+${item.steps} ${item.steps === 1 ? 'step' : 'steps'} · Finish this part of the picture`)).join('')}</div></section>` :
+          !state.progress.every(value => value === 2) ? `<p class="project-pause">${state.worked ? 'One project session a day. Pick it up tomorrow.' :
+            forecast.nextStage ? esc(forecast.nextStage.name) + ' opens ' + weekdays[forecast.nextStage.day - 1] + '.' : ''}</p>` : ''}
+        ${leisure.length ? `<section class="plan-section activity-zone"><h2>${standard ? 'Other ways to use a block' : 'What else fits?'}</h2>
+          <div class="choice-list">${leisure.map(item =>
+          choice(item, 'pick:' + item.id, item.id === 'showcase' ? 'showcase-choice' : '')).join('')}</div></section>` : ''}
       </div>` : ''}
-      ${forecast.tomorrow === 2 ? '<p class="upcoming"><strong>Tomorrow is busy.</strong> Two spare-time blocks.</p>' : ''}
-      ${state.pending.length ? `<p class="upcoming">${state.day === 7 ? 'There’s an effect to look for after Sunday.' : 'One or more effects will show up tomorrow.'}</p>` : ''}
-      <div class="actions">${button(state.day === 7 ? 'See the week →' : 'End today →', 'next', 'primary')}
-        ${button('Help & support', 'help', 'secondary')}</div>
+      <div class="day-end">
+        <div>${state.day === 7 ? '<strong>Sunday showcase</strong>' : '<strong>Ready to move on?</strong>'}
+        ${forecast.tomorrow === 2 ? '<p>Tomorrow is busy. You’ll have 2 blocks.</p>' :
+          state.time > 0 ? '<p>You can leave spare time open.</p>' : ''}</div>
+        ${button(nextDay, 'next', !state.time || state.day === 7 && !projectOptions.length ? 'primary' : 'secondary')}
+      </div>
     </div>
   </section>`;
 }
@@ -311,38 +405,65 @@ function highlights(log) {
 }
 
 function summary() {
-  const { name, progress, routes, pending, entries: log } = Engine.report(state);
-  const completed = progress.every(value => value === 2);
-  const started = progress.some(Boolean);
+  const { name, progress, entries: log } = Engine.report(state);
+  const score = projectSteps(progress);
+  const completed = score === 6;
+  const guided = state.week.mode === 'starter';
   const { link, outside, delayed } = highlights(log);
-  const outsideResponse = log.find(entry => entry.day === outside?.day && entry.kind === 'decision');
-  const moments = log.filter(entry => entry.moment).slice(0, 2);
-  return `<section class="summary-hero panel readable">
-    <div class="summary-art">${artifact(state.person, progress, true)}</div>
-    <div class="summary-copy"><p class="kicker">SUNDAY · WEEK COMPLETE</p><h1 tabindex="-1">${esc(name)}’s ${completed ? 'finished project' : started ? 'work in progress' : 'week'}</h1>
-      <p class="lead">${completed ? esc(state.person.stages[2][3]) + (routes[2] === 'shared' ? ' A friend joined in for the final step.' : '') :
-        started ? 'Here’s what took shape this week. There’s room to pick it up another time.' : 'The week went in other directions. Here are the plans that were available.'}</p>
-      ${stageList(state.person, progress)}
-    </div>
-  </section>
-  <section class="panel summary-actions">
-    <h2>What’s your next move?</h2>
-    <div class="actions">${button('Replay this exact week', 'same', 'primary')}${button('New character or week', 'new')}${button('Busy week', 'busy')}${button('Compare journeys', 'past')}${button('Card workshop', 'workshop')}</div>
-  </section>
-  <section class="panel journey"><h2>How the week changed</h2>
-    ${moments.map(entry => notice(entry, 'A moment they made time for')).join('')}
-    ${link ? `<div class="notice link"><span class="kicker">A connection</span><strong>${esc(link.title)}</strong>
-      ${link.chain.length ? chain(link.chain) : `<div class="cue-row">${link.cues.map(cueChip).join('')}</div>`}<p>${esc(link.text)}</p></div>` : ''}
-    ${outside ? notice(outside, 'Outside your control') : ''}
-    ${outsideResponse ? notice(outsideResponse, 'How the character responded') : ''}
-    ${delayed && delayed !== link ? notice(delayed, 'A delayed effect') : ''}
-    ${pending.length ? `<div class="notice"><strong>Looking ahead</strong><p>${esc(pending.map(entry => entry.text).join(' '))}</p></div>` : ''}
-    <details><summary>Read the full decision journal</summary>${entries(log.filter(entry => entry.kind !== 'start'))}</details>
-  </section>
-  <section class="panel reflection"><h2>Reflect on your strategy</h2><ol>${REFLECTION.map(question => `<li>${esc(question)}</li>`).join('')}</ol>
-    <p>Use the character’s story. Try tracing one change through three connected factors.</p>
-    <div class="actions">${button('Copy prompts & examples', 'copy')}${button('Save prompts & examples', 'download')}</div>
-    <p id="copy-status" role="status"></p>
+  const share = log.find(entry => entry.share);
+  const missed = !share && score > 0;
+  const challenge = log.find(entry => entry.kind === 'delayed' && entry.cues.some(code => roughCues.has(code)));
+  const savedTime = log.find(entry => entry.kind === 'project' && entry.steps === 2 && entry.cost === 1);
+  const turningPoint = challenge || savedTime || delayed || outside || link;
+  const turningLabel = challenge ? 'A trade-off' : savedTime ? 'What helped' : delayed ? 'From one day to the next' :
+    outside ? 'Outside your control' : 'What shaped the plan';
+  const turningTitle = turningPoint?.kind === 'project' ? 'Two steps in one block' : turningPoint?.title;
+  const turningDay = turningPoint?.kind === 'delayed'
+    ? weekdays[log[turningPoint.cause - 1].day - 1] + ' → ' + weekdays[turningPoint.day - 1]
+    : weekdays[turningPoint?.day - 1];
+  const turningText = turningPoint?.kind === 'project'
+    ? `${turningPoint.chain[0] === 'Starting point' ? name + '’s starting strengths' : '“' + turningPoint.chain[0] + '”'} helped ${name} fit a full project session into one block.`
+    : turningPoint?.text;
+
+  return `<div class="readable">
+    <section class="summary-hero panel ${completed ? 'is-finished' : ''}">
+      <div class="summary-art">${artifact(state.person, progress, true)}</div>
+      <div class="summary-copy"><p class="kicker">Sunday showcase</p>
+        <h1 tabindex="-1">${completed ? 'Project complete!' : score ? 'A draft takes shape' : 'Week wrapped!'}</h1>
+        <div class="summary-score"><strong>${score}<span> / 6</span></strong><div>project steps<p>${esc(name)} · ${esc(state.person.project)}</p></div></div>
+        ${stageList(state.person, progress)}
+      </div>
+    </section>
+    <section class="week-recap" aria-label="How the week changed">
+      <article class="recap-card ${share?.share === 'finished' ? 'recap-win' : missed ? 'recap-challenge' : ''}">
+        <span class="kicker">Saturday open table</span>
+        <h2>${share ? { finished: guided ? 'Level playtested!' : 'Finished project shared!', draft: 'Draft tested', idea: 'Idea pitched' }[share.share] : 'Open table missed'}</h2>
+        <p>${share ? esc(share.text) : 'The open table was a one-day chance to get feedback.'}</p>
+      </article>
+      ${turningPoint ? `<article class="recap-card ${challenge ? 'recap-challenge' : savedTime ? 'recap-win' : ''}">
+        <span class="kicker">${turningLabel} · ${turningDay}</span>
+        <h2>${esc(turningTitle)}</h2><p>${esc(turningText)}</p>
+        ${turningPoint.kind === 'delayed' ? cueRow(turningPoint.cues) : ''}
+      </article>` : ''}
+    </section>
+    <section class="panel summary-actions">
+      <div><h2>${guided ? 'Four characters unlocked' : !starterFinished ? 'Try Jay’s guided week' :
+        state.week.mode === 'standard' && !state.week.custom && standardFinished ? 'Busy Week available' : 'Play another week'}</h2>
+      <p>${guided ? 'Pick a new project and make more choices about how to spend your time.' :
+        !starterFinished ? 'Finish Jay’s week to unlock the full roster.' :
+        state.week.mode === 'standard' && !state.week.custom && standardFinished ? 'Try the same kind of week with fewer blocks on two days.' : ''}</p></div>
+      <div class="actions">${button(guided ? 'Choose your next character →' : !starterFinished ? 'Play Jay’s guided week →' :
+        state.week.mode === 'standard' && !state.week.custom && standardFinished ? 'Try Busy Week →' : 'Choose a character →',
+        !starterFinished ? 'start' : !guided && state.week.mode === 'standard' && !state.week.custom && standardFinished ? 'busy' : 'new', 'primary')}
+        ${button('Replay this exact week', 'same')}</div>
+    </section>
+  </div>
+  <section class="week-details" aria-label="Review the week">
+    <details><summary>Read the decision journal</summary>${entries(log.filter(entry => entry.kind !== 'start'))}</details>
+    <details class="reflection"><summary>Reflect on your strategy</summary><ol>${REFLECTION.map(question => `<li>${esc(question)}</li>`).join('')}</ol>
+      <div class="actions">${button('Copy prompts & examples', 'copy')}${button('Save prompts & examples', 'download')}</div>
+      <p id="copy-status" role="status"></p></details>
+    <div class="actions">${button('Compare journeys', 'past')}${starterFinished || custom.length ? button('Card workshop', 'workshop') : ''}</div>
   </section>`;
 }
 
@@ -417,7 +538,7 @@ function render(focus = false) {
   else if (state?.phase === 'summary') app.innerHTML = summary();
   else if (state) {
     const view = { event: eventView, feedback: feedbackView, plan: planView }[state.phase];
-    app.innerHTML = `${rail()}<div class="game-layout">${view()}${dock()}</div>`;
+    app.innerHTML = `${rail()}<div class="game-layout"><div class="game-main">${phaseRail()}${view()}</div>${dock()}</div>`;
   } else {
     screen = 'home';
     app.innerHTML = home();
@@ -451,7 +572,7 @@ function beginWeek(replacement) {
     pastRuns.splice(10);
   }
   state = next;
-  played = true;
+  selected = starterFinished ? state.person.id : 'jay';
   screen = 'game';
   save();
   render(true);
@@ -460,6 +581,10 @@ function beginWeek(replacement) {
 
 function gameAction(type, value) {
   if (!state || !Engine.dispatch(state, type, value)) return;
+  if (state.phase === 'summary') {
+    if (state.week.mode === 'starter') starterFinished = true;
+    if (state.week.version >= 3 && state.week.mode === 'standard' && !state.week.custom) standardFinished = true;
+  }
   save();
   if (type === 'support') {
     help();
@@ -468,14 +593,15 @@ function gameAction(type, value) {
   }
   render(type !== 'pick');
   if (type === 'pick') {
-    const target = app.querySelector('.choice:not(:disabled)') || app.querySelector('[data-action="next"]');
-    target?.focus({ preventScroll: true });
-    say(state.last.text + ' ' + state.time + ' blocks left.');
+    const feedback = app.querySelector('.build-feedback, .activity-feedback');
+    feedback?.focus({ preventScroll: true });
+    feedback?.scrollIntoView({ block: 'nearest' });
+    say(state.last.text + ' ' + blocks(state.time) + ' left.');
   }
   if (type === 'next') {
     if (state.phase === 'summary') playSound(state.progress.every(value => value === 2) ? state.person.artifact : 'finish');
     else playSound(state.notes.some(entry => entry.kind === 'delayed') ? 'reveal' : 'turn');
-  } else if (type === 'pick') playSound(state.last.kind === 'project' ? 'build' : 'spend');
+  } else if (type === 'pick') playSound(state.last.share === 'finished' ? state.person.artifact : state.last.kind === 'project' ? 'build' : 'spend');
   else if (type === 'decide' || type === 'pass') playSound('flip');
 }
 
@@ -531,11 +657,13 @@ function action(name) {
   else if (type === 'journal') showDialog('Decision journal', entries(state.log.filter(entry => entry.kind !== 'start')));
   else if (type === 'copy') copyReflection();
   else if (type === 'download') downloadReflection();
-  else if (type === 'start') beginWeek(Engine.makeWeek(selected, mode, { first: !played }));
+  else if (type === 'start') beginWeek(starterFinished
+    ? Engine.makeWeek(selected, standardFinished ? mode : 'standard')
+    : Engine.makeWeek('jay', 'starter'));
   else if (type === 'same') beginWeek(state.week);
   else if (type === 'test') {
     const card = custom.find(entry => entry.id === arg);
-    if (card) beginWeek(Engine.makeWeek(state?.person.id || selected || 'ari', 'standard', { custom: card }));
+    if (card) beginWeek(Engine.makeWeek(starterFinished ? state?.person.id || selected : 'jay', 'standard', { custom: card }));
   } else if (type === 'remove') {
     if (window.confirm('Remove this practice card?')) {
       custom = custom.filter(card => card.id !== arg);

@@ -3,6 +3,7 @@ const Engine = (() => {
   const days = 7;
   const stageDays = [1, 3, 5];
   const openTableDay = 6;
+  const starterDeck = ['invite', 'deadline', 'rain', 'message', 'overload', 'trend', 'growth'];
   const categories = Object.keys(CATEGORIES).filter(category => category !== 'custom');
   const lookup = Object.fromEntries(EVENTS.map(event => [event.id, event]));
   const has = (object, key) => Object.hasOwn(object, key);
@@ -49,6 +50,10 @@ const Engine = (() => {
 
   function makeWeek(character, mode = 'standard', { first = false, custom = null, random = Math.random } = {}) {
     const person = CHARACTERS.find(entry => entry.id === character);
+    if (mode === 'starter') {
+      return character === 'jay' ? { version: 3, character, mode, starting: [], cards: [...starterDeck],
+        custom: null, budgets: Array(days).fill(3) } : null;
+    }
     if (!person || !['standard', 'challenge'].includes(mode)) return null;
     const order = shuffle(categories, random);
     if (first) {
@@ -66,28 +71,36 @@ const Engine = (() => {
       cards[slot] = alternate.id;
     }
     return {
-      version: 2, character, mode, starting: [person.opening], cards, custom: alternate,
+      version: 3, character, mode, starting: [person.opening], cards, custom: alternate,
       budgets: [3, 3, mode === 'challenge' ? 2 : 3, 3, mode === 'challenge' ? 2 : 3, 3, 3]
     };
   }
 
   function validateWeek(week) {
-    if (!week || week.version !== 2 || !['standard', 'challenge'].includes(week.mode) ||
+    if (!week || ![2, 3].includes(week.version) ||
+        !['standard', 'challenge', 'starter'].includes(week.mode) ||
         !CHARACTERS.some(person => person.id === week.character) ||
         !Array.isArray(week.cards) || week.cards.length !== days || new Set(week.cards).size !== days ||
         !Array.isArray(week.budgets) || week.budgets.length !== days ||
         !Array.isArray(week.starting) || week.starting.length > 4 ||
         week.starting.some(code => !has(CUES, code))) return null;
     const custom = customCard(week.custom);
+    if (week.mode === 'starter' && (week.version !== 3 || week.character !== 'jay' ||
+        week.starting.length || week.custom != null || week.cards.some((id, i) => id !== starterDeck[i]))) return null;
     if (week.budgets.some((budget, i) => budget !== (week.mode === 'challenge' && [2, 4].includes(i) ? 2 : 3)) ||
         week.cards.some(id => !has(lookup, id) && id !== custom?.id) ||
         !week.cards.some(id => lookup[id]?.category === 'outside')) return null;
-    return { version: 2, character: week.character, mode: week.mode, starting: [...week.starting],
+    return { version: week.version, character: week.character, mode: week.mode, starting: [...week.starting],
       cards: [...week.cards], custom, budgets: [...week.budgets] };
   }
 
   function card(state) {
     const id = state.week.cards[state.day - 1];
+    if (state.week.mode === 'starter' && state.day === 1) {
+      const invite = lookup.invite;
+      return { ...invite, situation: 'Jay’s friends invite them to game night. Jay also needs time to map their own game level.',
+        choices: invite.choices.slice(0, 2) };
+    }
     return id === state.week.custom?.id ? customEvent(state.week.custom) : lookup[id];
   }
 
@@ -146,8 +159,12 @@ const Engine = (() => {
 
   const evidenceLabel = code => CUES[code][1] + ' · ' + DIMENSIONS[CUES[code][0]][0];
 
+  function shareLevel(progress) {
+    return progress.every(value => value === 2) ? 'finished' : progress.some(Boolean) ? 'draft' : 'idea';
+  }
+
   function plans(state) {
-    if (state.phase !== 'plan') return [];
+    if (!['plan', 'feedback'].includes(state.phase)) return [];
     const stage = state.progress.findIndex(progress => progress < 2);
     const scene = card(state);
     const options = [];
@@ -178,14 +195,37 @@ const Engine = (() => {
     let activities = LEISURE[scene.category];
     if (scene.id === 'ill') activities = ['recover', 'prepare'];
     if (scene.id === 'rain') activities = ['prepare', 'create'];
+    if (state.week.mode === 'starter' && state.day <= 2) {
+      activities = state.day === 1 ? ['prepare'] : ['recover', 'prepare'];
+    }
     if (state.day === openTableDay) activities = [activities[0], 'showcase'];
     for (const id of activities) {
       if (state.used.includes(id)) continue;
       const activity = { ...ACTIVITIES[id], id, kind: 'activity', cost: 1 };
-      if (id === 'showcase' && scene.id === 'ill') {
-        activity.label = 'Send a draft to the open table';
-        activity.preview = 'Share an idea from home if they feel up to it';
-        activity.text = 'A visitor looked at the draft and sent back a question. It gave the character a new idea for later.';
+      if (id === 'showcase') {
+        activity.share = shareLevel(state.progress);
+        if (state.week.version >= 3) {
+          const fromHome = scene.id === 'ill';
+          if (activity.share === 'finished') {
+            activity.label = fromHome ? 'Send the finished project to the open table' :
+              state.week.mode === 'starter' ? 'Playtest Jay’s finished level' : 'Show the finished project';
+            activity.preview = 'See how someone uses the whole project';
+            activity.text = state.week.mode === 'starter' ? 'Two visitors played the whole level together. They figured out the tricky jump by helping each other.' :
+              'A visitor tried the whole project and pointed out a favourite part.';
+          } else if (activity.share === 'draft') {
+            activity.label = fromHome ? 'Send a draft to the open table' : 'Bring the draft to the open table';
+            activity.preview = 'Get feedback on the part that’s ready';
+            activity.text = 'A visitor tried the part that was ready and suggested what to build next.';
+          } else {
+            activity.label = fromHome ? 'Send an idea to the open table' : 'Pitch an idea at the open table';
+            activity.preview = 'Get a suggestion for a first step';
+            activity.text = 'A visitor listened to the idea and suggested a first step.';
+          }
+        } else if (scene.id === 'ill') {
+          activity.label = 'Send a draft to the open table';
+          activity.preview = 'Share an idea from home if they feel up to it';
+          activity.text = 'A visitor looked at the draft and sent back a question. It gave the character a new idea for later.';
+        }
       }
       options.push(activity);
     }
@@ -228,6 +268,8 @@ const Engine = (() => {
 
   function applyOutcome(state, kind, label, outcome) {
     const entry = record(state, kind, label, outcome.text, outcome.cues);
+    entry.cost = outcome.cost;
+    if (outcome.share) entry.share = outcome.share;
     if (outcome.moment) entry.moment = true;
     if (outcome.tomorrow) {
       const codes = outcome.tomorrow.cues;
@@ -251,6 +293,7 @@ const Engine = (() => {
       state.phase = 'feedback';
     } else if (type === 'pass' && state.phase === 'event') {
       state.last = record(state, 'decision', 'Passed the card', 'They moved on to the rest of the day.');
+      state.last.cost = 0;
       state.phase = 'feedback';
     } else if (type === 'plan' && state.phase === 'feedback') {
       state.phase = 'plan';
@@ -273,6 +316,7 @@ const Engine = (() => {
         let detail = state.progress[stage] === 2 ? state.person.stages[stage][3] : 'One piece of this stage is ready.';
         if (route === 'shared') detail += ' A friend tried it with them.';
         state.last = record(state, 'project', option.label, detail, [], link?.source, link?.steps);
+        Object.assign(state.last, { stage, steps, cost: option.cost, stageComplete: state.progress[stage] === 2 });
       }
     } else if (type === 'support' && state.phase !== 'summary' &&
         !state.log.some(entry => entry.kind === 'support' && entry.day === state.day)) {

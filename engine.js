@@ -37,13 +37,22 @@ const Engine = (() => {
     return { id: data.id, title, situation, choices };
   }
 
-  function customEvent(data) {
+  function describeOutcome(outcome, person) {
+    const result = { ...outcome, text: characterText(outcome.text, person) };
+    if (outcome.tomorrow) {
+      result.tomorrow = { ...outcome.tomorrow, text: characterText(outcome.tomorrow.text, person) };
+    }
+    return result;
+  }
+
+  function customEvent(data, person) {
     return {
       id: data.id, category: 'custom', title: data.title, situation: data.situation,
       help: 'This local practice card uses fictional details. The character can seek support at any time.',
       choices: data.choices.map(choice => {
         const [label, text, cue] = CUSTOM_PATTERNS[choice.pattern];
-        return { label, text, cost: choice.cost, preview: cue ? CUES[cue][1] : 'Save time for another plan', cues: cue ? [cue] : [] };
+        return { label, text: characterText(text, person), cost: choice.cost,
+          preview: cue ? CUES[cue][1] : 'Save time for another plan', cues: cue ? [cue] : [] };
       })
     };
   }
@@ -96,12 +105,16 @@ const Engine = (() => {
 
   function card(state) {
     const id = state.week.cards[state.day - 1];
-    if (state.week.mode === 'starter' && state.day === 1) {
-      const invite = lookup.invite;
-      return { ...invite, situation: 'Jay’s friends invite them to game night. Jay also needs time to map their own game level.',
-        choices: invite.choices.slice(0, 2) };
-    }
-    return id === state.week.custom?.id ? customEvent(state.week.custom) : lookup[id];
+    if (id === state.week.custom?.id) return customEvent(state.week.custom, state.person);
+    const event = lookup[id];
+    const firstDay = state.week.mode === 'starter' && state.day === 1;
+    const situation = firstDay
+      ? '{name}’s friends invite {him} to game night. {He} also needs time to map {his} own game level.'
+      : event.situation;
+    const choices = firstDay ? event.choices.slice(0, 2) : event.choices;
+    return { ...event, situation: characterText(situation, state.person),
+      ...(event.opening && { opening: describeOutcome(event.opening, state.person) }),
+      choices: choices.map(choice => describeOutcome(choice, state.person)) };
   }
 
   function record(state, kind, title, detail, cues = [], cause = null, chain = []) {
@@ -201,7 +214,7 @@ const Engine = (() => {
     if (state.day === openTableDay) activities = [activities[0], 'showcase'];
     for (const id of activities) {
       if (state.used.includes(id)) continue;
-      const activity = { ...ACTIVITIES[id], id, kind: 'activity', cost: 1 };
+      const activity = { ...describeOutcome(ACTIVITIES[id], state.person), id, kind: 'activity', cost: 1 };
       if (id === 'showcase') {
         activity.share = shareLevel(state.progress);
         if (state.week.version >= 3) {
@@ -210,7 +223,7 @@ const Engine = (() => {
             activity.label = fromHome ? 'Send the finished project to the open table' :
               state.week.mode === 'starter' ? 'Playtest Jay’s finished level' : 'Show the finished project';
             activity.preview = 'See how someone uses the whole project';
-            activity.text = state.week.mode === 'starter' ? 'Two visitors played the whole level together. They figured out the tricky jump by helping each other.' :
+            activity.text = state.week.mode === 'starter' ? 'Two visitors played the whole level and helped each other get past the tricky jump.' :
               'A visitor tried the whole project and pointed out a favourite part.';
           } else if (activity.share === 'draft') {
             activity.label = fromHome ? 'Send a draft to the open table' : 'Bring the draft to the open table';
@@ -223,8 +236,8 @@ const Engine = (() => {
           }
         } else if (scene.id === 'ill') {
           activity.label = 'Send a draft to the open table';
-          activity.preview = 'Share an idea from home if they feel up to it';
-          activity.text = 'A visitor looked at the draft and sent back a question. It gave the character a new idea for later.';
+          activity.preview = 'Share an idea from home if ready';
+          activity.text = characterText('A visitor looked at the draft and sent back a question. The question gave {name} a new idea.', state.person);
         }
       }
       options.push(activity);
@@ -250,7 +263,7 @@ const Engine = (() => {
     } else if (['clear', 'learning'].includes(reason.code)) {
       steps = [evidenceLabel(reason.code), 'Less uncertainty · Emotional', 'Two steps fit in one block'];
     } else {
-      steps = [evidenceLabel(reason.code), helps ? 'Easier to get started · Cognitive' : 'Make room to go at their pace',
+      steps = [evidenceLabel(reason.code), helps ? 'Easier to get started · Cognitive' : 'Give the project more time',
         helps ? 'Two steps fit in one block' : 'A longer project session'];
     }
     return { source: source.id, steps: [source.title, ...steps], title: project,
@@ -292,7 +305,7 @@ const Engine = (() => {
       applyOutcome(state, 'decision', choice.label, choice);
       state.phase = 'feedback';
     } else if (type === 'pass' && state.phase === 'event') {
-      state.last = record(state, 'decision', 'Passed the card', 'They moved on to the rest of the day.');
+      state.last = record(state, 'decision', 'Passed the card', `${state.person.name} moved on to the rest of the day.`);
       state.last.cost = 0;
       state.phase = 'feedback';
     } else if (type === 'plan' && state.phase === 'feedback') {
@@ -314,13 +327,13 @@ const Engine = (() => {
         state.progress[stage] += steps;
         state.routes[stage] = route;
         let detail = state.progress[stage] === 2 ? state.person.stages[stage][3] : 'One piece of this stage is ready.';
-        if (route === 'shared') detail += ' A friend tried it with them.';
+        if (route === 'shared') detail += ' A friend helped with this step.';
         state.last = record(state, 'project', option.label, detail, [], link?.source, link?.steps);
         Object.assign(state.last, { stage, steps, cost: option.cost, stageComplete: state.progress[stage] === 2 });
       }
     } else if (type === 'support' && state.phase !== 'summary' &&
         !state.log.some(entry => entry.kind === 'support' && entry.day === state.day)) {
-      record(state, 'support', 'Asked a trusted adult', 'They had someone to ask. The adult listened and helped them think about their next step.');
+      record(state, 'support', 'Asked a trusted adult', `The adult listened and helped ${state.person.name} decide what to do next.`);
     } else if (type === 'next' && state.phase === 'plan') {
       if (state.day === days) state.phase = 'summary';
       else {

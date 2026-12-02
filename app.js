@@ -264,7 +264,7 @@ function eventView() {
       <div class="scene-copy"><p class="kicker">${esc(CATEGORIES[card.category])}</p>
         <h1 tabindex="-1">${esc(card.title)}</h1>
         ${card.category === 'custom' ? '<span class="pill">Unverified fictional practice card</span>' : ''}
-        <p>${esc(card.situation.replace(/^The character/, state.person.name))}</p>
+        <p>${esc(card.situation)}</p>
       </div>
      </div>
      <div class="scene-body">
@@ -460,12 +460,25 @@ function summary() {
   </div>
   <section class="week-details" aria-label="Review the week">
     <details><summary>Read the decision journal</summary>${entries(log.filter(entry => entry.kind !== 'start'))}</details>
-    <details class="reflection"><summary>Reflect on your strategy</summary><ol>${REFLECTION.map(question => `<li>${esc(question)}</li>`).join('')}</ol>
+    <details class="reflection"><summary>Reflect on your strategy</summary><ol>${REFLECTION.map(question =>
+      `<li>${esc(characterText(question, state.person))}</li>`).join('')}</ol>
       <div class="actions">${button('Copy prompts & examples', 'copy')}${button('Save prompts & examples', 'download')}</div>
       <p id="copy-status" role="status"></p></details>
     <div class="actions">${button('Compare journeys', 'past')}${starterFinished || custom.length ? button('Card workshop', 'workshop') : ''}</div>
   </section>`;
 }
+
+const legacyJournalCopy = new Map([
+  ['Cheer them on and keep afternoon plans', 'Cheer for the team and keep afternoon plans'],
+  ['Join their activity', 'Join the group'],
+  ['Thank them and arrange another time', 'Thank the classmate and arrange another time'],
+  ['The friend explains they were busy.', 'The friend says, “I was busy.”'],
+  ['Ask an adult to help them talk', 'Ask an adult to help with the conversation'],
+  ['Calming the body may help the character explain their concern.', 'A moment to calm down can make it easier to explain the problem.'],
+  ['Exploring interests can help someone learn about their identity.', 'Trying new activities can help people discover what matters to them.'],
+  ['Family schedules sometimes change without the character choosing them.', 'A change in the family schedule is outside the character’s control.'],
+  ['Thank them and make another plan together', 'Say thank you and make another plan together']
+]);
 
 function oldJournals() {
   const oldCurrent = old?.state?.version === 1 ? old.state : null;
@@ -477,7 +490,8 @@ function oldJournals() {
     entries: list(report?.log).slice(0, 120).map(entry => ({
       day: Number.isInteger(entry?.day) && entry.day >= 1 && entry.day <= 7 ? entry.day : '–',
       kind: entry?.kind === 'circumstance' ? 'outside' : '',
-      title: cut(entry?.title, 150), text: cut(entry?.explanation, 320)
+      title: cut(legacyJournalCopy.get(entry?.title) ?? entry?.title, 150),
+      text: cut(legacyJournalCopy.get(entry?.explanation) ?? entry?.explanation, 320)
     }))
   })).filter(report => report.name && report.entries.length);
 }
@@ -499,7 +513,7 @@ function compareView() {
     ${weekdays.map((day, i) => `<div class="compare-day"><h3>${day}</h3>${[left, right].map(run => {
       const selected = run.log.filter(entry => entry.day === i + 1 && !['opening', 'start', 'support'].includes(entry.kind));
       return `<section><h4>${esc(run.person.name)} · Week ${runs.indexOf(run) + 1}</h4><p>${esc(run.week.cards[i] === run.week.custom?.id ? run.week.custom.title : EVENTS.find(card => card.id === run.week.cards[i]).title)}</p>${entries(selected)}</section>`;
-    }).join('')}</div>`).join('')}</div>` : '<p>Complete two weeks and select them here to compare plans.</p>';
+    }).join('')}</div>`).join('')}</div>` : '<p>Complete two weeks and select both here to compare plans.</p>';
   return `<section class="panel roomy"><p class="kicker">Journeys</p><h1 tabindex="-1">Compare your weeks</h1>
     ${runs.length ? `<div class="selectors">${selector(journalA, 'a')}${selector(journalB, 'b')}</div>` : ''}
     ${compareDays}
@@ -611,7 +625,7 @@ function reflectionText() {
   const evidence = [link, outside, reply, delayed].filter((entry, i, all) => entry && all.indexOf(entry) === i &&
     Engine.card({ ...state, day: entry.day }).category !== 'custom');
   return `BALANCE · ${state.person.name}’s fictional week\n\n` +
-    REFLECTION.map((question, i) => `${i + 1}. ${question}`).join('\n\n') + '\n\nFrom the journal\n' +
+    REFLECTION.map((question, i) => `${i + 1}. ${characterText(question, state.person)}`).join('\n\n') + '\n\nFrom the journal\n' +
     evidence.map(entry => `Day ${entry.day} — ${entry.title}. ${entry.text}`).join('\n');
 }
 

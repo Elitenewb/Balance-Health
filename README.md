@@ -2,7 +2,7 @@
 
 *Growing up is complicated.*
 
-BALANCE is a seven-day life-management game for Grade 5. Pick a fictional character, fit a project around the rest of their life, and see how today’s choices and circumstances affect tomorrow.
+BALANCE is a seven-day life-management game for Grade 5. Pick a fictional character, fit a project into that character’s week, and see how today’s choices and circumstances affect tomorrow.
 
 ## Run the game
 
@@ -26,7 +26,7 @@ The exact replay repeats the original character, starting conditions, event orde
 
 ## Classroom use
 
-Give students up to five minutes to launch. “Start with Jay and see if you can get their level to the Saturday playtest. Look at how many blocks each choice leaves you and watch what changes tomorrow. Help is always available.” Then let students play independently. Suggest trying a different strategy with the same week, choosing another character, exploring Busy Week or testing a practice card as they finish. Finish with one three-factor chain from the character’s journal and an explanation of a strategy. Evaluate the explanation. Project progress and wellbeing conditions are fictional.
+Give students up to five minutes to launch. “Start with Jay and see if you can get her level to the Saturday playtest. Look at how many blocks each choice leaves you and watch what changes tomorrow. Help is always available.” Then let students play independently. Suggest trying a different strategy with the same week, choosing another character, exploring Busy Week or testing a practice card. Finish with one three-factor chain from the character’s journal and an explanation of a strategy. Evaluate the explanation. Project progress and wellbeing conditions are fictional.
 
 The target is a first decision within 2–3 minutes and a 10–15 minute week. Before classroom rollout, try the hosted URL on a representative school device. Observe time to the first choice, week duration and requests for help. Give students a visible choice between starting another week, exploring an extension and stopping. Use the journal to check whether they can explain a chain and justify a strategy. Pacing, independence and voluntary replay still need a Grade 5 pilot.
 

@@ -10,6 +10,7 @@ const act = (state, command, value) => assert.equal(Engine.dispatch(state, comma
 const seeded = seed => () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
 const total = state => state.progress.reduce((sum, steps) => sum + steps, 0);
 const category = id => EVENTS.find(event => event.id === id)?.category;
+const unresolvedCopy = /\\b(they|their|them|theirs|themself|themselves)\\b|\\{\\w+\\}/i;
 assert.equal(EVENTS.length, 38);
 assert.equal(new Set(EVENTS.map(card => card.id)).size, EVENTS.length);
 for (const card of EVENTS) {
@@ -24,6 +25,20 @@ for (const card of EVENTS) {
     const dimensions = effect.cues.map(cue => CUES[cue][0]);
     assert.equal(new Set(dimensions).size, dimensions.length);
   }
+}
+const expectedPronouns = {
+  ari: ['He', 'him', 'his'], sam: ['He', 'him', 'his'], mika: ['She', 'her', 'her'],
+  jay: ['She', 'her', 'her'], noor: ['She', 'her', 'her']
+};
+for (const person of CHARACTERS) {
+  const [subject, object, possessive] = expectedPronouns[person.id];
+  assert.equal(characterText('{He} heard a friend call {him} about {his} project.', person),
+    subject + ' heard a friend call ' + object + ' about ' + possessive + ' project.');
+  for (const event of EVENTS) {
+    const rendered = Engine.card({ person, day: 1, week: { mode: 'standard', cards: [event.id] } });
+    assert.doesNotMatch(JSON.stringify(rendered), unresolvedCopy, person.name + ' · ' + event.id);
+  }
+  assert.doesNotMatch(REFLECTION.map(question => characterText(question, person)).join(' '), unresolvedCopy);
 }
 for (const id of ['hunger', 'sweat', 'period', 'cramps', 'ill', 'privacy', 'peer']) {
   assert.ok(EVENTS.find(card => card.id === id).choices.some(choice => choice.cost === 0));
@@ -83,6 +98,8 @@ assert.equal(Engine.start({ ...guidedWeek, version: 2 }), null);
 const guided = Engine.start(guidedWeek);
 const guidedLate = Engine.start(guidedWeek);
 assert.equal(Engine.card(guided).choices.length, 2);
+assert.equal(Engine.card(guided).situation,
+  'Jay’s friends invite her to game night. She also needs time to map her own game level.');
 assert.equal(Engine.dispatch(guided, 'decide', 2), false);
 act(guidedLate, 'decide', 0);
 act(guidedLate, 'plan');
@@ -134,7 +151,7 @@ for (const share of ['draft', 'idea', null]) {
   assert.deepEqual(Engine.restore(Engine.snapshot(run)), run);
 }
 
-const sample = { id: 'custom-example', title: '<em>A fictional card</em>', situation: 'Plans change after school.',
+const sample = { id: 'custom-example', title: '<em>A fictional card</em>', situation: 'Plans change for {name} after school.',
   choices: [{ pattern: 'prepare', cost: 1 }, { pattern: 'space', cost: 0 }] };
 assert.ok(Engine.customCard(sample));
 assert.equal(Engine.customCard({ ...sample, choices: [{ pattern: 'space', cost: 1 }, { pattern: 'prepare', cost: 1 }] }), null);
@@ -145,6 +162,9 @@ assert.ok(workshop.cards.some(id => category(id) === 'outside'));
 assert.ok(workshop.cards.some(id => category(id) === 'body'));
 assert.deepEqual(workshop.budgets, [3, 3, 2, 3, 2, 3, 3]);
 const passing = Engine.start(workshop);
+const practice = Engine.card({ ...passing, day: workshop.cards.indexOf(sample.id) + 1 });
+assert.equal(practice.situation, sample.situation);
+assert.equal(practice.choices[0].text, 'Sam worked out one step to try.');
 for (let day = 1; day <= Engine.days; day++) {
   assert.equal(passing.day, day);
   const before = passing.time;
@@ -211,6 +231,7 @@ for (const [style, priority] of Object.entries(priorities)) {
       act(state, 'next');
     }
     assert.deepEqual(Engine.restore(Engine.snapshot(state)), state);
+    assert.doesNotMatch(JSON.stringify(state.log), unresolvedCopy);
     completed += total(state) === 6;
     linked += state.log.some(entry => entry.chain.length >= 3);
     collabs += state.routes.includes('shared');

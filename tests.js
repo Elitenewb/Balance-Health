@@ -1,12 +1,163 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const context=vm.createContext({assert,console});
-vm.runInContext(['content.js','engine.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('\n')+`
-assert.equal(EVENTS.length,38);assert.equal(new Set(EVENTS.map(e=>e[0])).size,38);
-for(const e of EVENTS){assert.ok(CATEGORIES[e[1]]);assert.equal(e[6].length,3);assert.ok(e[7]);for(const c of e[6]){assert.ok(c[1]>=0&&c[1]<=2);assert.equal(c[2].length,4);assert.ok(c[3]);if(c[4]){assert.equal(c[4].length,4);assert.ok(c[5])}}}
-let guide=Engine.start(CHARACTERS[0],'standard',EVENTS,true,false);assert.equal(guide.deck[0][0],'invite');assert.ok(Engine.choose(guide,0));assert.equal(guide.time,1);assert.equal(guide.pending.length,1);assert.equal(Engine.choose(guide,1),false);assert.ok(Engine.plan(guide));assert.ok(Engine.activity(guide,'rest'));assert.equal(Engine.activity(guide,'rest'),false);assert.equal(Engine.activity(guide,'move'),false);assert.ok(Engine.next(guide));assert.equal(guide.pending.length,0);assert.ok(guide.log.some(l=>l.kind==='chain'&&l.title==='The game night'));
-let custom=['test','custom','Test','Fictional test',[0,0,0,0],'',[['A',0,[1,0,0,0],'A'],['B',1,[0,1,0,0],'B']],'Ask a trusted adult'];
-let total=[0,0,0,0];
-for(let k=0;k<1000;k++){let mode=k%2?'standard':'challenge',withCustom=k%3===0,s=Engine.start(CHARACTERS[k%5],mode,[...EVENTS,custom],false,withCustom);assert.equal(s.deck.length,7);assert.equal(new Set(s.deck.map(e=>e[0])).size,7);assert.ok(s.deck.some(e=>e[1]==='outside'));if(withCustom)assert.ok(s.deck.some(e=>e[1]==='custom'));else assert.equal(new Set(s.deck.map(e=>e[1])).size,7);let exact=Engine.startExact(s.character,s.mode,s.deck);assert.equal(JSON.stringify(exact.deck),JSON.stringify(s.deck));assert.equal(JSON.stringify(exact.stats),JSON.stringify(s.stats));
- for(let d=1;d<=7;d++){assert.equal(s.day,d);assert.equal(s.time,mode==='challenge'&&[3,5].includes(d)?2:3);let before=s.time;Engine.support(s);assert.equal(s.time,before);let a=s.deck[d-1][6];if(k%11===0)assert.ok(Engine.pass(s));else assert.ok(Engine.choose(s,Math.floor(Math.random()*a.length)));assert.ok(Engine.plan(s));while(s.time&&k%7!==0){let options=ACTIVITIES.filter(a=>!s.used.includes(a[0]));let id=options[Math.floor(Math.random()*options.length)][0];assert.ok(Engine.activity(s,id));assert.equal(Engine.activity(s,id),false)}assert.ok(s.time>=0);assert.ok(s.stats.every(n=>n>=0&&n<=10));assert.ok(Engine.next(s));}
- assert.equal(s.phase,'summary');assert.equal(Engine.next(s),false);assert.ok(s.goalDays.length<=7);total=total.map((n,i)=>n+s.stats[i]);}
-console.log('PASS: all 38 events validated; 1,000 randomized complete runs passed, including custom decks, exact replay, budgets, support, pass, delayed effects, phase guards and indicator bounds.');console.log('Mean final fictional indicators (mixed strategies):',total.map(n=>(n/1000).toFixed(2)).join(', '));`,context);
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const context = vm.createContext({ assert, console });
+const source = ['content.js', 'engine.js'].map(file => fs.readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
+
+vm.runInContext(source + `
+const act = (state, command, value) => assert.equal(Engine.dispatch(state, command, value), true);
+const seeded = seed => () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+const total = state => state.progress.reduce((sum, steps) => sum + steps, 0);
+const category = id => EVENTS.find(event => event.id === id)?.category;
+assert.equal(EVENTS.length, 38);
+assert.equal(new Set(EVENTS.map(card => card.id)).size, EVENTS.length);
+for (const card of EVENTS) {
+  assert.ok(CATEGORIES[card.category] && card.title && card.situation && card.help);
+  assert.ok(card.choices.length >= 2 && card.choices.length <= 4);
+  for (const choice of card.choices) {
+    assert.ok(choice.label && choice.preview && choice.text);
+    assert.ok([0, 1, 2].includes(choice.cost));
+  }
+  for (const effect of [card.opening, ...card.choices, ...card.choices.map(choice => choice.tomorrow)].filter(Boolean)) {
+    assert.ok(effect.text);
+    const dimensions = effect.cues.map(cue => CUES[cue][0]);
+    assert.equal(new Set(dimensions).size, dimensions.length);
+  }
+}
+for (const id of ['hunger', 'sweat', 'period', 'cramps', 'ill', 'privacy', 'peer']) {
+  assert.ok(EVENTS.find(card => card.id === id).choices.some(choice => choice.cost === 0));
+}
+
+const template = Engine.makeWeek('ari', 'standard', { first: true, random: seeded(11) });
+assert.equal(template.cards[0], 'invite');
+assert.equal(new Set(template.cards.map(category)).size, 7);
+assert.deepEqual(Engine.start(template).week, template);
+assert.notDeepEqual(Engine.makeWeek('ari', 'standard', { random: seeded(17) }).cards, template.cards);
+const secondCard = EVENTS.find(card => card.category === category(template.cards[1]) && !card.opening);
+if (secondCard) template.cards[1] = secondCard.id;
+const late = Engine.start(template);
+const short = Engine.start(template);
+act(late, 'decide', 0);
+act(short, 'decide', 1);
+assert.equal(late.time, 1);
+assert.equal(short.time, 2);
+assert.equal(Engine.dispatch(late, 'decide', 1), false);
+assert.equal(late.pending.length, 1);
+act(late, 'plan');
+assert.equal(Engine.dispatch(late, 'pick', 'full'), false);
+act(late, 'pick', 'prepare');
+assert.equal(late.time, 0);
+assert.equal(Engine.dispatch(late, 'pick', 'prepare'), false);
+act(late, 'support');
+assert.equal(late.time, 0);
+assert.equal(Engine.dispatch(late, 'support'), false);
+act(late, 'next');
+let delay = late.log.find(entry => entry.kind === 'delayed');
+assert.deepEqual(delay.cues, ['tired', 'distracted']);
+assert.ok(delay.chain.includes('Less sleep · Physical'));
+assert.equal(late.log[delay.cause - 1].kind, 'decision');
+assert.deepEqual(Engine.restore(Engine.snapshot(late)), late);
+act(short, 'plan');
+act(short, 'pick', 'prepare');
+act(short, 'next');
+act(short, 'pass');
+act(short, 'plan');
+act(late, 'pass');
+act(late, 'plan');
+assert.equal(Engine.plans(short).find(plan => plan.id === 'full').cost, 1);
+assert.equal(Engine.plans(late).find(plan => plan.id === 'full').cost, 2);
+assert.ok(Engine.connection(late, Engine.plans(late).find(plan => plan.id === 'full')).steps.includes('Hard to focus · Cognitive'));
+act(late, 'pick', 'small');
+assert.equal(Engine.plans(late).some(plan => plan.kind === 'project'), false);
+assert.deepEqual(Engine.restore(Engine.snapshot(late)), late);
+assert.equal(Engine.restore({ week: template, moves: [['pick', 'full']] }), null);
+
+const sample = { id: 'custom-example', title: '<em>A fictional card</em>', situation: 'Plans change after school.',
+  choices: [{ pattern: 'prepare', cost: 1 }, { pattern: 'space', cost: 0 }] };
+assert.ok(Engine.customCard(sample));
+assert.equal(Engine.customCard({ ...sample, choices: [{ pattern: 'space', cost: 1 }, { pattern: 'prepare', cost: 1 }] }), null);
+const workshop = Engine.makeWeek('sam', 'challenge', { first: true, custom: sample, random: seeded(19) });
+assert.ok(workshop.cards.includes(sample.id));
+assert.equal(workshop.cards[0], 'invite');
+assert.ok(workshop.cards.some(id => category(id) === 'outside'));
+assert.ok(workshop.cards.some(id => category(id) === 'body'));
+assert.deepEqual(workshop.budgets, [3, 3, 2, 3, 2, 3, 3]);
+const passing = Engine.start(workshop);
+for (let day = 1; day <= Engine.days; day++) {
+  assert.equal(passing.day, day);
+  const before = passing.time;
+  act(passing, 'support');
+  act(passing, 'pass');
+  assert.equal(passing.time, before);
+  act(passing, 'plan');
+  assert.equal(Engine.plans(passing).some(plan => plan.id === 'showcase'), day === 6);
+  act(passing, 'next');
+}
+assert.equal(passing.phase, 'summary');
+assert.equal(total(passing), 0);
+assert.ok(passing.log.some(entry => entry.kind === 'outside'));
+assert.deepEqual(Engine.restore(Engine.snapshot(passing)), passing);
+assert.deepEqual(Engine.start(passing.week).week, workshop);
+assert.equal(Engine.dispatch(passing, 'next'), false);
+
+const priorities = {
+  project: ['full', 'small', 'prepare'],
+  rest: ['recover', 'outside', 'small', 'full'],
+  social: ['connect', 'play', 'full', 'small'],
+  cheapest: ['full', 'small'],
+  repeated: ['prepare', 'small', 'full'],
+  adaptive: ['reflect', 'create', 'full', 'small'],
+  varied: []
+};
+
+for (const [style, priority] of Object.entries(priorities)) {
+  let completed = 0;
+  let linked = 0;
+  let collabs = 0;
+  let moments = 0;
+  const shapes = new Set();
+  for (let i = 0; i < 250; i++) {
+    const random = seeded(101 + i);
+    const character = CHARACTERS[i % CHARACTERS.length].id;
+    const mode = i % 2 ? 'standard' : 'challenge';
+    const state = Engine.start(Engine.makeWeek(character, mode, { first: i % 9 === 0, random }));
+    assert.ok(state.week.cards.slice(5).every(id => WEEKEND_CARDS.has(id)));
+    while (state.phase !== 'summary') {
+      const event = Engine.card(state);
+      const weights = choice => {
+        if (style === 'project') return 3 - choice.cost + (choice.cues.includes('clear') ? 5 : 0);
+        if (style === 'adaptive') return 2 - choice.cost + (choice.cues.some(cue => !state.conditions[CUES[cue][0]]) ? 2 : 0);
+        if (style === 'social') return 5 * choice.cues.filter(cue => ['backed', 'included'].includes(cue)).length - choice.cost;
+        if (style === 'rest') return choice.cues.filter(cue => ['rested', 'comfortable', 'settled'].includes(cue)).length * 5 - choice.cost - (choice.tomorrow?.cues.includes('tired') ? 6 : 0);
+        if (style === 'varied') return random();
+        return -choice.cost;
+      };
+      const answers = event.choices.map((choice, index) => ({ index, cost: choice.cost, weight: weights(choice) }))
+        .filter(choice => choice.cost <= state.time).sort((a, b) => b.weight - a.weight);
+      act(state, 'decide', answers[0].index);
+      act(state, 'plan');
+      while (state.time > 0) {
+        const options = Engine.plans(state).filter(plan => plan.cost <= state.time);
+        if (!options.length) break;
+        const option = style === 'varied' ? options[Math.floor(random() * options.length)]
+          : priority.map(id => options.find(plan => plan.id === id)).find(Boolean);
+        if (!option) break;
+        act(state, 'pick', option.id);
+      }
+      assert.ok(state.time >= 0);
+      assert.ok(state.progress.every(steps => steps >= 0 && steps <= 2));
+      act(state, 'next');
+    }
+    assert.deepEqual(Engine.restore(Engine.snapshot(state)), state);
+    completed += total(state) === 6;
+    linked += state.log.some(entry => entry.chain.length >= 3);
+    collabs += state.routes.includes('shared');
+    moments += state.log.some(entry => entry.moment);
+    shapes.add(state.progress.join('') + ':' + state.routes.join(','));
+  }
+  console.log(style.padEnd(9), 'projects finished:', completed + '/250,', 'shared routes:', collabs + '/250,',
+    'visible chains:', linked + '/250,', 'special moments:', moments + '/250,', 'project patterns:', shapes.size);
+}
+console.log('PASS: 1,750 strategy runs plus content, recovery, save, replay, workshop and support checks.');
+`, context);

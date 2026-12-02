@@ -1,38 +1,313 @@
-/* Pure game state and rules. No DOM or storage. */
-const Engine=(()=>{
- const names=['Physical','Emotional','Social','Cognitive'];
- const clamp=x=>Math.max(0,Math.min(10,x));
- const clone=x=>JSON.parse(JSON.stringify(x));
- function shuffle(a,rng=Math.random){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
- function deck(all,first=false,custom=false,rng=Math.random){
-   const cats=shuffle(['opportunity','routine','body','relationship','emotion','media','outside'],rng);
-   if(first){cats.splice(cats.indexOf('opportunity'),1);cats.unshift('opportunity')}
-   let cards=cats.map(c=>shuffle(all.filter(e=>e[1]===c),rng)[0]);
-   if(first)cards[0]=all.find(e=>e[0]==='invite');
-   if(custom){let extra=shuffle(all.filter(e=>e[1]==='custom'),rng);if(extra.length)cards[cards[3][1]==='outside'?4:3]=extra[0]}
-   return clone(cards);
- }
- function change(s,delta){let actual=s.stats.map((n,i)=>clamp(n+(delta[i]>0&&n>=7?Math.min(1,delta[i]):delta[i]))-n);s.stats=s.stats.map((n,i)=>n+actual[i]);return actual}
- function log(s,kind,title,explanation,delta=V){const entry={day:s.day,kind,title,explanation,delta:[...delta]};s.log.push(entry);return entry}
- function effect(s,kind,title,explanation,delta){return log(s,kind,title,explanation,change(s,delta))}
- function goal(s,tags){if((tags||[]).includes(s.goal)&&!s.goalDays.includes(s.day))s.goalDays.push(s.day)}
- function queue(s,delta,explanation,title){if(delta)s.pending.push({delta,explanation,title})}
- function begin(s){s.phase='event';s.used=[];s.supportSeen=false;s.budget=s.mode==='challenge'&&[3,5].includes(s.day)?2:3;s.time=s.budget;s.dayNotes=[];
-   if(s.day>1){let settle=s.stats.map(n=>n>7?-2:n>3?-1:0);if(settle.some(Boolean))s.dayNotes.push(effect(s,'settle','A new day','Ordinary daily demands use some of yesterday’s support. Wellbeing naturally changes.',settle));
-   for(const p of s.pending)s.dayNotes.push(effect(s,'chain',p.title,p.explanation,p.delta));s.pending=[];
-   // One crossover per day, selected from the most strained area. No stacking spiral.
-   let idx=s.stats.indexOf(Math.min(...s.stats));if(s.stats[idx]<=3){let links=[ [0,0,0,-1], [0,0,0,-1], [0,-1,0,0], [0,-1,0,0] ];let why=['Low energy may make it harder to concentrate.','Strong feelings may make it harder to concentrate.','Feeling disconnected may affect mood.','Difficulty concentrating may bring frustration.'];let dest=[3,3,1,1][idx];s.dayNotes.push(effect(s,'chain',names[idx]+' → '+names[dest],why[idx],links[idx]));}}
-   let e=s.deck[s.day-1];if(e[4].some(Boolean)||e[5])s.dayNotes.push(effect(s,'circumstance',e[2],e[5],e[4]));
- }
- function startExact(char,mode,cards){let s={version:1,character:clone(char),mode,goal:char[4+1],goalDays:[],stats:[...char[4]],deck:clone(cards),day:1,phase:'event',time:0,budget:0,used:[],pending:[],log:[],dayNotes:[],last:null,supportSeen:false,reflection:['','','']};begin(s);return s}
- function start(char,mode,all,first,custom,rng){return startExact(char,mode,deck(all,first,custom,rng))}
- function choose(s,i){if(s.phase!=='event')return false;let e=s.deck[s.day-1],c=e[6][i];if(!c||c[1]>s.time)return false;s.time-=c[1];s.last=effect(s,'decision',c[0],c[3],c[2]);queue(s,c[4],c[5],e[2]);goal(s,c[6]);s.last.tomorrow=c[5]||'';s.phase='feedback';return true}
- function pass(s){if(s.phase!=='event')return false;let e=s.deck[s.day-1]; // Leave the unavoidable event in history; no extra effect for passing.
-   s.last=log(s,'pass','Card passed','You can choose not to explore this situation. No extra effect.');s.phase='feedback';return true}
- function plan(s){if(s.phase!=='feedback')return false;s.phase='plan';return true}
- function activity(s,id){if(s.phase!=='plan'||s.time<1||s.used.includes(id))return false;let a=ACTIVITIES.find(a=>a[0]===id);if(!a)return false;s.time--;s.used.push(id);s.last=effect(s,'activity',a[2],a[4],a[3]);goal(s,[a[5]]);queue(s,a[6],a[7],a[2]);s.last.tomorrow=a[7]||'';return true}
- function support(s){if(s.supportSeen)return;s.supportSeen=true;log(s,'support','Explored support','A trusted adult can help with practical needs, safety, information or listening. No time cost.');}
- function next(s){if(s.phase!=='plan')return false;if(s.day===7){s.phase='summary';return true}s.day++;begin(s);s.last=null;return true}
- function report(s){return {character:s.character[1],mode:s.mode,goal:s.goal,goalDays:s.goalDays.length,stats:[...s.stats],log:clone(s.log),pending:clone(s.pending),reflection:[...s.reflection]}}
- return {names,clamp,shuffle,deck,start,startExact,choose,pass,plan,activity,support,next,report};
+/* Pure rules. The browser stores a week definition and an action history. */
+const Engine = (() => {
+  const days = 7;
+  const stageDays = [1, 3, 5];
+  const openTableDay = 6;
+  const categories = Object.keys(CATEGORIES).filter(category => category !== 'custom');
+  const lookup = Object.fromEntries(EVENTS.map(event => [event.id, event]));
+  const has = (object, key) => Object.hasOwn(object, key);
+  const clone = value => JSON.parse(JSON.stringify(value));
+
+  function shuffle(items, random) {
+    const result = [...items];
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+  }
+
+  function cleanText(value, max) {
+    return typeof value === 'string' ? value.trim().slice(0, max) : '';
+  }
+
+  function customCard(data) {
+    if (!data || !/^custom-[a-z0-9-]{1,50}$/.test(data.id) ||
+        !Array.isArray(data.choices) || data.choices.length !== 2) return null;
+    const title = cleanText(data.title, 50);
+    const situation = cleanText(data.situation, 180);
+    const choices = data.choices.map(choice => ({
+      pattern: choice?.pattern, cost: choice?.cost
+    }));
+    if (!title || !situation || choices[0].pattern === choices[1].pattern ||
+        choices.some(choice => !has(CUSTOM_PATTERNS, choice.pattern) ||
+        !Number.isInteger(choice.cost) || choice.cost < 0 || choice.cost > 2) ||
+        (choices.some(choice => choice.pattern === 'space' && choice.cost !== 0))) return null;
+    return { id: data.id, title, situation, choices };
+  }
+
+  function customEvent(data) {
+    return {
+      id: data.id, category: 'custom', title: data.title, situation: data.situation,
+      help: 'This local practice card uses fictional details. The character can seek support at any time.',
+      choices: data.choices.map(choice => {
+        const [label, text, cue] = CUSTOM_PATTERNS[choice.pattern];
+        return { label, text, cost: choice.cost, preview: cue ? CUES[cue][1] : 'Save time for another plan', cues: cue ? [cue] : [] };
+      })
+    };
+  }
+
+  function makeWeek(character, mode = 'standard', { first = false, custom = null, random = Math.random } = {}) {
+    const person = CHARACTERS.find(entry => entry.id === character);
+    if (!person || !['standard', 'challenge'].includes(mode)) return null;
+    const order = shuffle(categories, random);
+    if (first) {
+      order.splice(order.indexOf('opportunity'), 1);
+      order.unshift('opportunity');
+    }
+    const cards = order.map((category, index) => {
+      const eligible = EVENTS.filter(event => event.category === category && (index < 5 || WEEKEND_CARDS.has(event.id)));
+      return shuffle(eligible, random)[0].id;
+    });
+    if (first) cards[0] = 'invite';
+    const alternate = customCard(custom);
+    if (alternate) {
+      const slot = cards.findIndex((id, index) => index >= 1 && !['outside', 'body'].includes(lookup[id].category));
+      cards[slot] = alternate.id;
+    }
+    return {
+      version: 2, character, mode, starting: [person.opening], cards, custom: alternate,
+      budgets: [3, 3, mode === 'challenge' ? 2 : 3, 3, mode === 'challenge' ? 2 : 3, 3, 3]
+    };
+  }
+
+  function validateWeek(week) {
+    if (!week || week.version !== 2 || !['standard', 'challenge'].includes(week.mode) ||
+        !CHARACTERS.some(person => person.id === week.character) ||
+        !Array.isArray(week.cards) || week.cards.length !== days || new Set(week.cards).size !== days ||
+        !Array.isArray(week.budgets) || week.budgets.length !== days ||
+        !Array.isArray(week.starting) || week.starting.length > 4 ||
+        week.starting.some(code => !has(CUES, code))) return null;
+    const custom = customCard(week.custom);
+    if (week.budgets.some((budget, i) => budget !== (week.mode === 'challenge' && [2, 4].includes(i) ? 2 : 3)) ||
+        week.cards.some(id => !has(lookup, id) && id !== custom?.id) ||
+        !week.cards.some(id => lookup[id]?.category === 'outside')) return null;
+    return { version: 2, character: week.character, mode: week.mode, starting: [...week.starting],
+      cards: [...week.cards], custom, budgets: [...week.budgets] };
+  }
+
+  function card(state) {
+    const id = state.week.cards[state.day - 1];
+    return id === state.week.custom?.id ? customEvent(state.week.custom) : lookup[id];
+  }
+
+  function record(state, kind, title, detail, cues = [], cause = null, chain = []) {
+    const entry = { id: state.log.length + 1, day: state.day, kind, title, text: detail, cues, cause, chain };
+    state.log.push(entry);
+    for (const code of cues) {
+      state.conditions[CUES[code][0]] = { code, expires: state.day + 1, source: entry.id };
+    }
+    return entry;
+  }
+
+  function begin(state) {
+    state.phase = 'event';
+    state.time = state.week.budgets[state.day - 1];
+    state.used = [];
+    state.worked = false;
+    state.last = null;
+    state.notes = [];
+    for (const dimension of Object.keys(state.conditions)) {
+      if (state.conditions[dimension].expires < state.day) delete state.conditions[dimension];
+    }
+    const queued = state.pending;
+    state.pending = [];
+    for (const effect of queued) {
+      const origin = state.log[effect.cause - 1];
+      state.notes.push(record(state, 'delayed', origin.title, effect.text, effect.cues, origin.id, effect.chain));
+    }
+    const current = card(state);
+    if (current.opening) {
+      state.notes.push(record(state, current.category === 'outside' ? 'outside' : 'opening', current.title,
+        current.opening.text, current.opening.cues));
+    }
+  }
+
+  function start(week) {
+    const definition = validateWeek(week);
+    if (!definition) return null;
+    const state = { week: definition, person: CHARACTERS.find(person => person.id === definition.character),
+      day: 1, conditions: {}, progress: [0, 0, 0], routes: [], pending: [], moves: [], log: [], last: null };
+    if (definition.starting.length) record(state, 'start', 'Starting point', state.person.intro, definition.starting);
+    begin(state);
+    return state;
+  }
+
+  function forecast(state) {
+    const schedule = stageDays.map((day, i) => ({ day, name: state.person.stages[i][0] }));
+    return { tomorrow: state.day < days ? state.week.budgets[state.day] : null, openTableDay,
+      nextStage: schedule.find(item => item.day > state.day), schedule };
+  }
+
+  const active = (state, code) => {
+    const entry = state.conditions[CUES[code][0]];
+    return entry?.code === code ? entry : null;
+  };
+
+  const evidenceLabel = code => CUES[code][1] + ' · ' + DIMENSIONS[CUES[code][0]][0];
+
+  function plans(state) {
+    if (state.phase !== 'plan') return [];
+    const stage = state.progress.findIndex(progress => progress < 2);
+    const scene = card(state);
+    const options = [];
+    if (!state.worked && stage >= 0 && state.day >= stageDays[stage]) {
+      const [, small, full] = state.person.stages[stage];
+      const remaining = 2 - state.progress[stage];
+      const distracted = active(state, 'distracted') || active(state, 'tired');
+      const backing = active(state, 'backed');
+      const confidence = active(state, 'ready') || active(state, 'curious');
+      const clear = active(state, 'clear') || active(state, 'learning');
+      const energy = active(state, 'rested');
+      const support = stage === 0 ? !distracted && (clear || energy)
+        : stage === 1 ? backing || (!distracted && (clear || energy))
+        : backing || (!active(state, 'worried') && confidence);
+      options.push({ id: 'small', kind: 'project', stage, label: small, cost: 1, steps: 1,
+        preview: 'Make one step on the project', route: 'small' });
+      if (remaining === 2) {
+        const shared = support && support === backing;
+        const reason = support || (stage !== 2 && distracted) || (stage === 2 && active(state, 'worried'));
+        let preview = 'Complete both steps today';
+        if (support) preview = shared ? 'Invite a friend to try both steps with you' : 'Ready to do both steps in one block';
+        if (!support && reason) preview = stage === 2 ? 'Leave room to take it at your pace' : 'Allow extra time to get into the task';
+        options.push({ id: 'full', kind: 'project', stage,
+          label: shared ? (stage === 1 ? 'Try it with a friend' : 'Finish it with a friend') : full,
+          cost: support ? 1 : 2, steps: 2, preview, reason, route: shared ? 'shared' : support ? 'ready' : 'solo' });
+      }
+    }
+    let activities = LEISURE[scene.category];
+    if (scene.id === 'ill') activities = ['recover', 'prepare'];
+    if (scene.id === 'rain') activities = ['prepare', 'create'];
+    if (state.day === openTableDay) activities = [activities[0], 'showcase'];
+    for (const id of activities) {
+      if (state.used.includes(id)) continue;
+      const activity = { ...ACTIVITIES[id], id, kind: 'activity', cost: 1 };
+      if (id === 'showcase' && scene.id === 'ill') {
+        activity.label = 'Send a draft to the open table';
+        activity.preview = 'Share an idea from home if they feel up to it';
+        activity.text = 'A visitor looked at the draft and sent back a question. It gave the character a new idea for later.';
+      }
+      options.push(activity);
+    }
+    return options;
+  }
+
+  function connection(state, option) {
+    const reason = option?.reason;
+    if (!reason) return null;
+    const entry = state.log[reason.source - 1];
+    const source = entry.cause ? state.log[entry.cause - 1] : entry;
+    const helps = option.cost === 1;
+    const project = state.person.stages[option.stage][0];
+    let steps;
+    if (['tired', 'distracted'].includes(reason.code) && entry.cues.includes('tired')) {
+      steps = [...(source.title === EVENTS[0].choices[0].label ? ['Less sleep · Physical'] : []),
+        evidenceLabel('tired'), evidenceLabel('distracted'), 'Leave more time to get started'];
+    } else if (reason.code === 'backed') {
+      steps = [evidenceLabel('backed'), evidenceLabel('ready'), 'Work together in one block'];
+    } else if (reason.code === 'rested') {
+      steps = [evidenceLabel('rested'), 'Easier to focus · Cognitive', 'Two steps fit in one block'];
+    } else if (['clear', 'learning'].includes(reason.code)) {
+      steps = [evidenceLabel(reason.code), 'Less uncertainty · Emotional', 'Two steps fit in one block'];
+    } else {
+      steps = [evidenceLabel(reason.code), helps ? 'Easier to get started · Cognitive' : 'Make room to go at their pace',
+        helps ? 'Two steps fit in one block' : 'A longer project session'];
+    }
+    return { source: source.id, steps: [source.title, ...steps], title: project,
+      text: helps ? `${state.person.name} had a way to do both steps in one block.`
+        : `${state.person.name} could take one small step or leave two blocks for the longer version.` };
+  }
+
+  function notePlanConnection(state) {
+    const link = state.time && connection(state, plans(state).find(plan => plan.id === 'full'));
+    if (!link) return;
+    if (state.log.some(entry => entry.kind === 'plan-link' && entry.day === state.day &&
+        entry.cause === link.source && entry.title === link.title)) return;
+    record(state, 'plan-link', link.title, link.text, [], link.source, link.steps);
+  }
+
+  function applyOutcome(state, kind, label, outcome) {
+    const entry = record(state, kind, label, outcome.text, outcome.cues);
+    if (outcome.moment) entry.moment = true;
+    if (outcome.tomorrow) {
+      const codes = outcome.tomorrow.cues;
+      const path = codes.includes('tired') && codes.includes('distracted')
+        ? ['Less sleep · Physical', evidenceLabel('tired'), evidenceLabel('distracted')]
+        : codes.includes('backed') && codes.includes('ready')
+          ? [evidenceLabel('backed'), evidenceLabel('ready')] : [];
+      state.pending.push({ ...outcome.tomorrow, cause: entry.id,
+        chain: path.length ? [label, ...path] : [] });
+    }
+    state.last = entry;
+    return entry;
+  }
+
+  function dispatch(state, type, value) {
+    if (type === 'decide' && state.phase === 'event') {
+      const choice = card(state).choices[value];
+      if (!Number.isInteger(value) || !choice || choice.cost > state.time) return false;
+      state.time -= choice.cost;
+      applyOutcome(state, 'decision', choice.label, choice);
+      state.phase = 'feedback';
+    } else if (type === 'pass' && state.phase === 'event') {
+      state.last = record(state, 'decision', 'Passed the card', 'They moved on to the rest of the day.');
+      state.phase = 'feedback';
+    } else if (type === 'plan' && state.phase === 'feedback') {
+      state.phase = 'plan';
+      notePlanConnection(state);
+    } else if (type === 'pick' && state.phase === 'plan') {
+      const option = plans(state).find(plan => plan.id === value);
+      if (!option || option.cost > state.time) return false;
+      state.time -= option.cost;
+      if (option.kind === 'activity') {
+        state.used.push(option.id);
+        applyOutcome(state, 'activity', option.label, option);
+        notePlanConnection(state);
+      } else {
+        const full = plans(state).find(plan => plan.id === 'full');
+        const link = connection(state, full);
+        const { stage, route, steps } = option;
+        state.worked = true;
+        state.progress[stage] += steps;
+        state.routes[stage] = route;
+        let detail = state.progress[stage] === 2 ? state.person.stages[stage][3] : 'One piece of this stage is ready.';
+        if (route === 'shared') detail += ' A friend tried it with them.';
+        state.last = record(state, 'project', option.label, detail, [], link?.source, link?.steps);
+      }
+    } else if (type === 'support' && state.phase !== 'summary' &&
+        !state.log.some(entry => entry.kind === 'support' && entry.day === state.day)) {
+      record(state, 'support', 'Asked a trusted adult', 'They had someone to ask. The adult listened and helped them think about their next step.');
+    } else if (type === 'next' && state.phase === 'plan') {
+      if (state.day === days) state.phase = 'summary';
+      else {
+        state.day++;
+        begin(state);
+      }
+    } else return false;
+    state.moves.push(value === undefined ? [type] : [type, value]);
+    return true;
+  }
+
+  function restore(saved) {
+    if (!saved || !Array.isArray(saved.moves) || saved.moves.length > 75) return null;
+    const state = start(saved.week);
+    if (!state) return null;
+    for (const move of saved.moves) {
+      if (!Array.isArray(move) || move.length > 2 || !dispatch(state, ...move)) return null;
+    }
+    return state;
+  }
+
+  function snapshot(state) {
+    return clone({ week: state.week, moves: state.moves });
+  }
+
+  function report(state) {
+    return { name: state.person.name, project: state.person.project, progress: [...state.progress],
+      routes: [...state.routes], mode: state.week.mode, entries: [...state.log],
+      pending: [...state.pending], deck: [...state.week.cards] };
+  }
+
+  return { days, stageDays, makeWeek, start, card, forecast, plans, connection, dispatch, restore,
+    snapshot, report, customCard, evidenceLabel };
 })();

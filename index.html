@@ -1,1 +1,31 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BALANCE — Growing up is complicated</title><link rel="stylesheet" href="style.css"></head><body><header class="top"><a class="brand" href="#" id="homeLink"><span class="logo">✳</span> BALANCE<span class="brand-sub"> / growing up is complicated.</span></a><div class="tools"><button id="helpBtn" class="ghost">? How to play</button><button id="readBtn" class="ghost" title="Read current screen aloud">◖ Read aloud</button></div></header><main id="app" tabindex="-1"></main><dialog id="help"><form method="dialog"><button class="close" aria-label="Close">×</button></form><h2>Field guide</h2><p>You are guiding a fictional young person through seven days. Make choices, leave room for different priorities, and notice what changes.</p><div id="glossary"></div><h3>Time tokens</h3><p>These are blocks of spare time, not hours. Normal meals, sleep, school and basic care are already included. Some events use time; spend what remains on activities, or finish the day.</p><h3>What the bars mean</h3><p>They are imaginary game indicators, not health tests. Feelings and wellbeing naturally change. Low indicators do not mean anyone has done something wrong.</p><h3>Support and safety</h3><p>In the game, help from a trusted adult is always available. In real life, you can speak privately to a trusted adult, school counsellor, nurse or teacher. If the first person cannot help, try another trusted adult. You can pass any card without an additional game effect.</p><h3>Tomorrow</h3><p>Some choices have effects that appear the next day. Ordinary demands use up some temporary support; well-supported indicators gain more slowly. When an indicator needs extra attention, it may influence another area. The game shows the link.</p><form method="dialog"><button class="primary">Back to game</button></form></dialog><footer>Fictional scenarios · No real health measurements · Nothing is sent to a server</footer><script src="content.js"></script><script src="engine.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0c1d">
+  <title>BALANCE — Growing up is complicated</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="content.js"></script>
+  <script defer src="engine.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#app">Skip to the game</a>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="#home" data-action="home" aria-label="Balance home"><span class="mark" aria-hidden="true"></span>BALANCE</a>
+      <nav class="tools" aria-label="Game tools">
+        <button type="button" data-action="audio" aria-pressed="false">Sound off</button>
+        <button type="button" data-action="read" id="read" hidden>Read aloud</button>
+        <button type="button" data-action="help">Help</button>
+      </nav>
+    </div>
+  </header>
+  <main id="app" tabindex="-1"></main>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
+  <p id="announcement" class="visually-hidden" role="status"></p>
+  <footer>Fictional stories. Progress stays in this browser.</footer>
+  <noscript>BALANCE needs JavaScript to play.</noscript>
+</body>
+</html>

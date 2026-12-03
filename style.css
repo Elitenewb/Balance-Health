@@ -74,6 +74,7 @@ footer { padding: 10px 20px 22px; color: var(--soft); text-align: center; font-s
 .week-days li { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 34px; border-radius: 5px; color: var(--soft); font: 620 .79rem/1 var(--mono); }
 .week-days .past-day { color: var(--text); }
 .week-days .target-day { color: var(--lilac); }
+.week-days .slot-lost { color: var(--peach); background: #3d2b38; }
 .week-days .target-day i { display: block; width: 6px; height: 6px; border: 1px solid currentColor; transform: rotate(45deg); }
 .week-days [aria-current] { color: var(--lime); background: #2b3335; box-shadow: inset 0 -2px var(--lime); }
 .week-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(255px, 300px); align-items: start; gap: 15px; }
@@ -128,6 +129,7 @@ footer { padding: 10px 20px 22px; color: var(--soft); text-align: center; font-s
 .week-choice > i { justify-self: end; font-style: normal; color: var(--lilac); font-size: 1.22rem; }
 .week-result { display: grid; gap: 9px; padding: 13px 16px; background: #222743; border: 1px solid #565d85; border-radius: 8px; }
 .week-result h2 { font-size: clamp(1.26rem, 2.8vw, 1.6rem); }
+.week-lost #result-title, .week-lost .recap-copy h1 { color: var(--peach); }
 .result-story { color: var(--text); font-size: clamp(1.1rem, 2.3vw, 1.3rem); }
 .consequence { color: var(--peach); }
 .next-row { display: flex; justify-content: flex-end; margin-top: 13px; }
@@ -136,7 +138,6 @@ footer { padding: 10px 20px 22px; color: var(--soft); text-align: center; font-s
 .showcase-art.full-demo img, .showcase-art.starter-demo img { animation: show-project .45s ease-out both; }
 .showcase-art.starter-demo img { width: 125%; object-position: 22% 47%; }
 .showcase-art.stalled img { filter: saturate(.75); }
-.showcase-art.draft img { filter: saturate(.55) brightness(.8); }
 @keyframes show-project { from { transform: scale(1.045); opacity: .55; } to { transform: scale(1); opacity: 1; } }
 
 .project-board { padding: 13px; }
@@ -155,6 +156,9 @@ footer { padding: 10px 20px 22px; color: var(--soft); text-align: center; font-s
 .board-goal dd { color: var(--soft); text-align: right; }
 .board-goal .ready { color: var(--lime); }
 .board-goal .caution { color: var(--peach); }
+.table-notice { margin-bottom: 10px; padding: 9px 12px; border-left: 3px solid var(--lilac); background: #1b1e38; border-radius: 5px; }
+.table-notice h3 { margin-bottom: 3px; font-size: 1rem; }
+.table-notice p { font-size: .9rem; }
 
 .outcomes { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .outcome {
@@ -170,7 +174,7 @@ footer { padding: 10px 20px 22px; color: var(--soft); text-align: center; font-s
 .outcome p { margin-top: 5px; color: var(--text); font-size: clamp(1.0625rem, 1.8vw, 1.16rem); }
 .full-demo, .starter-demo { --outcome-accent: var(--lime); }
 .kept-promise { --outcome-accent: var(--lilac); }
-.stalled, .missed-promise { --outcome-accent: var(--peach); }
+.stalled, .lost-slot, .missed-promise { --outcome-accent: var(--peach); }
 .recap-card { padding: clamp(16px, 4vw, 31px); }
 .recap-main { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 13px; }
 .recap-art { width: min(34%, 220px); aspect-ratio: 3 / 1; border: 1px solid var(--edge); border-radius: 7px; }

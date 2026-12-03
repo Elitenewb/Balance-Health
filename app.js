@@ -3,7 +3,7 @@ const dialog = document.querySelector('#dialog');
 const dialogContent = document.querySelector('#dialog-content');
 const soundButton = document.querySelector('[data-action="audio"]');
 const readButton = document.querySelector('#read');
-const saveKey = 'balance-v5';
+const saveKey = 'balance-v6';
 const speech = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window ? window.speechSynthesis : null;
 const escapeText = value => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -13,7 +13,7 @@ let storageAvailable = true;
 const saved = load(saveKey);
 let run = WeekGame.restore(saved?.current);
 let screen = run ? 'week' : 'home';
-let sound = (saved?.sound ?? load('balance-v4')?.sound) === true;
+let sound = (saved?.sound ?? load('balance-v5')?.sound ?? load('balance-v4')?.sound) === true;
 let clip;
 const prior = new Map();
 for (const person of WeekGame.cast) {
@@ -91,7 +91,7 @@ function readAloud() {
 function help() {
   showDialog('Help & support', `<div class="help-copy">
     <h3>How to play</h3>
-    <p>Read what’s happening and choose one thing to do. Look for when people or places are free. Tests show what works, and you can bring the smaller version if it’s ready. Saturday shows how the project and your promise turned out.</p>
+    <p>By Friday, check the starter and confirm your partner, or sign up solo and get the full version working. The host gives away your table if you miss both routes. At the showcase you get one attempt to run your demo.</p>
     <h3>Talk to a trusted adult</h3>
     <p>A teacher, school counsellor, nurse, caregiver or another trusted adult can listen and help. You can ask privately and try another trusted adult if you still need help.</p>
     <p>Meals, water, rest, toilets and medical care are always available in the story.</p>
@@ -104,7 +104,7 @@ function home() {
   return `<section class="home-hero readable">
     ${art('cover', 'home-image', true)}
     <div class="home-copy"><h1 tabindex="-1">Make it to<br><em>Saturday.</em></h1>
-      <p>Your project goes on show this weekend. You made a promise, too. What will you do when the plans collide?</p>
+      <p>Get a working project and a plan to run it by Friday. Miss the deadline and someone else gets your table.</p>
       <div class="actions">${continuation}${button('Play Jay’s week', 'start:jay', run ? 'secondary' : 'primary')}</div>
     </div>
   </section>
@@ -117,10 +117,13 @@ function home() {
 }
 
 function dayRail() {
-  return `<ol class="week-days" aria-label="Week progress">${WeekGame.days.map((day, index) =>
-    `<li ${index === run.day ? 'aria-current="step"' : ''} class="${index < run.day ? 'past-day' : ''}${index === WeekGame.showcaseDay ? ' target-day' : ''}">
-      <span class="visually-hidden">${day}${index === WeekGame.showcaseDay ? ' showcase' : ''}</span><span aria-hidden="true">${day.slice(0, 3)}</span><i aria-hidden="true"></i>
-    </li>`).join('')}</ol>`;
+  return `<ol class="week-days" aria-label="Week progress">${WeekGame.days.map((day, index) => {
+    const showcase = index === WeekGame.showcaseDay;
+    const lost = showcase && run.showcase?.kind === 'lost-slot';
+    return `<li ${index === run.day ? 'aria-current="step"' : ''} class="${index < run.day ? 'past-day' : ''}${showcase ? ' target-day' : ''}${lost ? ' slot-lost' : ''}">
+      <span class="visually-hidden">${day}${lost ? ' table lost' : showcase ? ' showcase' : ''}</span><span aria-hidden="true">${day.slice(0, 3)}</span>${lost ? '<b aria-hidden="true">×</b>' : '<i aria-hidden="true"></i>'}
+    </li>`;
+  }).join('')}</ol>`;
 }
 
 function projectBoard(view) {
@@ -141,7 +144,19 @@ function projectBoard(view) {
     <section class="board-promise" aria-label="Promise">
       <h3>${escapeText(view.promise.label)}</h3><p>${escapeText(view.promise.detail)}</p>
     </section>
+    <section class="board-promise" aria-label="Showcase table">${tableStatus(view)}</section>
   </aside>`;
+}
+
+function tableStatus(view) {
+  const { paired, solo } = view.admission;
+  if (view.showcase?.kind === 'lost-slot') return '<h3>Table given away</h3>';
+  if (view.showcase?.kind === 'stalled') return '<h3>Demo ended</h3>';
+  if (paired || solo) return `<h3>Table secured</h3><p>${paired ? `Run it with ${escapeText(run.person.partner)}.` : 'Your solo demo is ready.'}</p>`;
+  const signupClosed = run.day > run.person.soloSignupDay || (run.day === run.person.soloSignupDay && run.phase === 'result');
+  const signup = run.soloReserved ? 'Solo reserved · full demo needed' : signupClosed ?
+    'Solo signup closed' : `Solo signup ${WeekGame.days[run.person.soloSignupDay]} · full demo needed`;
+  return `<h3>Friday deadline</h3><p>Checked starter + ${escapeText(run.person.partner)} confirmed, or a ready solo demo.</p><p>${signup}</p>`;
 }
 
 function outcomeCard(heading, label, detail, tone) {
@@ -161,12 +176,15 @@ function showcaseArt(view) {
 
 function resultView(view) {
   const { result } = view;
-  const finished = run.day === WeekGame.showcaseDay;
+  const finished = Boolean(view.showcase);
+  const gaveUpTable = view.showcase?.kind === 'lost-slot';
   const next = finished ? 'See your week' : `Start ${WeekGame.days[run.day + 1]}`;
-  return `<section class="week-result${finished ? ' showcase-result' : ''}" aria-labelledby="result-title">
-    <h2 id="result-title" tabindex="-1">${escapeText(finished ? 'At the open table' : result.label)}</h2>
-    ${finished ? `${showcaseArt(view)}${outcomes(view)}` : `<p class="result-story">${escapeText(result.text)}</p>
-      ${result.consequence ? `<p class="consequence">${escapeText(result.consequence)}</p>` : ''}`}
+  return `<section class="week-result${finished && !view.showcase.won ? ' week-lost' : ''}" aria-labelledby="result-title">
+    <h2 id="result-title" tabindex="-1">${escapeText(finished ? view.showcase.won ? 'Week won' : 'Week lost' : result.label)}</h2>
+    ${finished && !gaveUpTable ? showcaseArt(view) : ''}
+    ${!finished || gaveUpTable ? `<p class="result-story">${escapeText(result.text)}</p>
+      ${result.consequence ? `<p class="consequence">${escapeText(result.consequence)}</p>` : ''}` : ''}
+    ${finished ? outcomes(view) : ''}
   </section>
   <div class="next-row">${button(`${next} →`, 'move:next', 'primary')}</div>`;
 }
@@ -192,6 +210,7 @@ function weekView() {
           ${view.context ? `<p class="scene-context">${escapeText(view.context)}</p>` : ''}</div>
       </header>
       <div class="scene-actions">
+        ${!view.result && (run.day === 0 || run.day === WeekGame.showcaseDay - 1) ? `<div class="table-notice">${tableStatus(view)}</div>` : ''}
         ${view.result ? resultView(view) : choicesView(view)}
         <button type="button" class="jump-to-project" data-action="project">See your project and promise <span aria-hidden="true">↓</span></button>
       </div>
@@ -209,9 +228,9 @@ function recapPoints() {
   const keptOrMissed = weekdays.find(turn => turn.changes.includes('missed') || turn.changes.includes('kept'));
   const moved = weekdays.find(turn => turn.changes.includes('moved'));
   const apology = weekdays.find(turn => turn.changes.includes('apology'));
-  const shown = run.turns.at(-1).id;
-  const project = shown === 'full' ? fix ?? fault ?? built : check ?? fault ?? built;
-  return [...new Set([project, moved, keptOrMissed, apology].filter(Boolean))].sort((left, right) => left.day - right.day);
+  const reserved = weekdays.find(turn => turn.changes.includes('reserved'));
+  const project = run.turns.at(-1).id === 'starter' ? check : fix ?? fault ?? check ?? built;
+  return [...new Set([project, moved ?? reserved, keptOrMissed, apology].filter(Boolean))].sort((left, right) => left.day - right.day);
 }
 
 function turnList(turns) {
@@ -227,9 +246,9 @@ function recap() {
   const earlier = prior.get(person.id);
   const previous = earlier && WeekGame.view(earlier);
   const highlights = recapPoints();
-  return `<section class="recap-card readable">
+  return `<section class="recap-card readable${view.showcase.won ? '' : ' week-lost'}">
     <div class="recap-main"><div class="recap-copy"><p class="scene-day">Sunday <span>·</span> ${escapeText(person.name)}</p>
-      <h1 tabindex="-1">How the week went</h1>
+      <h1 tabindex="-1">${view.showcase.won ? 'Week won' : 'Week lost'}</h1>
       </div>${art(person.artifact, 'recap-art', true)}</div>
     ${outcomes(view)}
     ${previous ? `<p class="previous-result">Last try · ${escapeText(previous.showcase.label)} · ${escapeText(previous.promise.label)}</p>` : ''}

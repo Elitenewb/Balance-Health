@@ -9,7 +9,7 @@ const WEEK_STORIES = {
       { title: 'One more island?', setup: 'Jay has promised to playtest with Mika on Thursday. The first island is built. She could add the second tonight, but the club’s two controllers are only free before class tomorrow.', art: 'opportunity' },
       { title: 'Before the bell', setup: 'Jay can fit one thing around school today. Both controllers are free until the bell. After school, she could work at home or catch Mika before Mika’s bus.', late: 'Jay stayed up adding the second island and missed the early controller session. After school she can polish the level or catch Mika before Mika’s bus.', art: 'routine', moves: ['scope', 'early', 'move'] },
       { title: 'One lab slot', setup: 'Rain sends the other clubs indoors. Jay can take the last lab slot to try the route with two controllers, or leave while Mika is still at the gate to talk about their playtest.', art: 'outside', moves: ['lab', 'scope', 'move'] },
-      { title: 'The workbench closes at four', setup: 'The lab assistant has time to help with one problem before locking up. A short playtest with Mika would fit in that same slot.', art: 'relationship', moves: ['bench', 'meet', 'scope', 'brief'] },
+      { title: 'The workbench closes at four', setup: 'The lab assistant has time to help with one problem. It’s also your last chance to sign up for a solo table. Both overlap with the time you promised Mika.', art: 'relationship', moves: ['bench', 'meet', 'reserve', 'scope', 'brief'] },
       { title: 'One evening left', setup: 'The open table is tomorrow. Jay has one stretch of time after school. She can work through a problem, add a little polish, or talk to Mika about their plan.', art: 'emotion', moves: ['meet', 'bench', 'apology', 'scope', 'brief'] },
       { title: 'Hand over the controls', setup: 'Two visitors sit down at Jay’s table. “Can we both play?” one asks. Jay has to decide how much of the level to load.', art: 'level' }
     ],
@@ -26,9 +26,7 @@ const WEEK_STORIES = {
     ending: {
       full: 'Both visitors cross the second bridge. One waits by the switch while the other catches up, and they reach the finish together.',
       starter: 'The two visitors work out how to cross the first island together. They ask to swap controllers and try it again.',
-      starterStall: 'Player Two slips. The checkpoint puts them back at the wrong place, and they can’t reach their partner.',
       fullStall: 'The second island looks ready. Player One hits the switch and the bridge drops before Player Two gets across.',
-      draft: 'A visitor follows the map with a finger and asks where the players are supposed to meet.',
       polish: 'The visitors notice the lights showing them where to go.',
       brief: 'They know which control to try first.'
     }
@@ -42,7 +40,7 @@ const WEEK_STORIES = {
       { title: 'The sound after the beat', setup: 'Sam recorded the gate that starts Ari’s track. Ari promised him the first listen on Friday. The music room opens early tomorrow, but Ari has an idea for a quiet middle he could make tonight.', art: 'opportunity' },
       { title: 'A spare pair of headphones', setup: 'Ari has a few minutes with the headphones before class. Sam is also near the music room, and could move their Friday listen to Thursday if they talk it through now.', late: 'Ari stayed up mixing the middle and missed his turn with the headphones. Sam can still talk after class about moving their first listen.', art: 'routine', moves: ['early', 'scope', 'move'] },
       { title: 'The big speaker', setup: 'Ari has a short turn with the actual showcase speaker today. What works in headphones can sound different in the hall. Sam needs notice if they’re moving the first listen.', art: 'outside', moves: ['lab', 'move', 'scope'] },
-      { title: 'Last day in the hall', setup: 'After today, the speaker gets packed for Saturday. Ari can use this time to check the mix in the hall, or fix a problem he already heard there.', art: 'relationship', moves: ['meet', 'bench', 'scope', 'brief'] },
+      { title: 'Last day in the hall', setup: 'The speaker is being packed for Saturday. Ari can use this slot to work on the mix in the hall or go to the desk and reserve a solo table.', art: 'relationship', moves: ['reserve', 'meet', 'bench', 'scope', 'brief'] },
       { title: 'Headphones at home', setup: 'The hall is locked. At home Ari can change a sound he already heard go wrong, but the only playback now is through headphones. He could also check the opening and bring just that.', art: 'emotion', moves: ['meet', 'repair', 'apology', 'trim', 'scope', 'brief'] },
       { title: 'Press play', setup: 'Two visitors pull chairs up to Ari’s table. The track will come through the hall speaker. Ari has to choose where to stop the playback.', art: 'track' }
     ],
@@ -60,9 +58,7 @@ const WEEK_STORIES = {
     ending: {
       full: 'The beat fills the hall, then the bass carries the quiet part. A visitor taps the rhythm all the way through.',
       starter: 'A visitor hears the gate click, follows the opening beat, and asks to hear it a second time.',
-      starterStall: 'The quiet drum vanishes under the opening sounds. A visitor stops tapping because they’ve lost the beat.',
       fullStall: 'When the quiet section starts, the bass drops out on the big speaker. Someone asks if the track has stopped.',
-      draft: 'A visitor hears a clip on headphones and suggests leaving a gap before the beat comes back.',
       polish: 'Someone recognises the gate from the picture on the title card.',
       brief: 'A listener points out the gate click when it comes in.'
     }
@@ -75,11 +71,10 @@ const WEEK_STORIES = {
       result: 'Sam seals the join, but the repair will still be soft when the table opens.',
       stalled: 'Water reaches the repaired join before it has set and drips into the tray instead of turning the wheel.' },
     promise: { day: 3, alternate: 4, task: 'Help Noor carry the display boards', tests: false,
-      together: 'Sam meets Noor at the art room and they get the wide boards through the double doors together.',
-      absent: 'Noor is helping the person who carried the boards when Sam missed their plan.' },
+      together: 'Sam meets Noor at the art room and they get the wide boards through the double doors together.' },
     scenes: [
       { title: 'A wheel that turns by itself', setup: 'Sam’s model wheel turns by hand. He wants water to make it move on Saturday. He’s also promised to help Noor carry display boards on Thursday, right when the workshop is open.', art: 'opportunity' },
-      { title: 'Before the tools go away', setup: 'A teacher has the hand tools out before class. Sam can check the wheel now, or make time after school to work on the chute or talk to Noor about the boards.', late: 'Sam stayed up making the chute and missed the teacher’s early tool session. There’s time after school to work on the model or catch Noor before she leaves.', art: 'routine', moves: ['early', 'scope', 'move'] },
+      { title: 'Before the tools go away', setup: 'A teacher has the hand tools out before class. Sam can check the wheel, work on the chute, or go to the desk to reserve a solo table with space for water.', late: 'Sam missed the early tool session. He can work on the model, catch Noor to move their meetup, or reserve a solo table with space for water.', art: 'routine', moves: ['early', 'scope', 'reserve', 'move'] },
       { title: 'The only wet bench', setup: 'A broken tap leaves one wet bench working. Sam can book a short turn to pour water through the model, or use that time to make the chute or arrange Friday with Noor.', art: 'outside', moves: ['lab', 'scope', 'move'] },
       { title: 'A full day to dry', setup: 'The teacher puts the sealant on the workshop bench. “Today is the last day you can use this and get it wet on Saturday.” Noor is collecting her boards after class.', art: 'relationship', moves: ['meet', 'bench', 'scope', 'brief'] },
       { title: 'A tempting quick fix', setup: 'There’s still sealant left. If Sam uses it today, it will feel firm on the outside before the inside is ready. He could prepare a hand-turned demo instead.', art: 'emotion', moves: ['meet', 'repair', 'apology', 'trim', 'starter', 'brief'] },
@@ -99,9 +94,7 @@ const WEEK_STORIES = {
     ending: {
       full: 'A visitor pours water. It reaches the paddles in a steady stream and the wheel turns on its own.',
       starter: 'A visitor puts a finger on a paddle, turns the wheel, and watches the axle move with it.',
-      starterStall: 'The axle catches before the wheel gets halfway around. A visitor lifts their hand and asks if pushing will break it.',
       fullStall: 'Water leaks into the tray at the join. A trickle reaches the wheel, but it stays still.',
-      draft: 'A visitor looks at Sam’s drawing and points out where they thought the water would go.',
       polish: 'The painted stripe makes every turn easy to count.',
       brief: 'The visitor finds where to put a finger without having to ask.'
     }
@@ -116,8 +109,8 @@ const WEEK_STORIES = {
     scenes: [
       { title: 'A clue with a secret', setup: 'Mika and Jay have promised to try the puzzle together on Friday. Mika could stay up making a hidden ending, or bring the first clue to the library group before class tomorrow.', art: 'opportunity' },
       { title: 'The first guess', setup: 'The library group can try the first clue before anyone hears the answer. Jay could also help Mika write an instruction card, but she’d need to know where the piece is hidden.', late: 'Mika missed the library group after a late night making the ending. Jay can help write an instruction card this afternoon if Mika tells her where the piece is hidden.', art: 'routine', moves: ['early', 'explain', 'scope'] },
-      { title: 'A shorter lunch', setup: 'An assembly leaves time for just one puzzle trial at lunch. Mika can use it with a new solver or catch Jay to agree on a Thursday slot.', art: 'outside', moves: ['lab', 'move', 'scope'] },
-      { title: 'A spare table', setup: 'A classmate who hasn’t seen the answers can try the puzzle. Mika could test the whole thing or set the ending aside and make sure the first clue works.', art: 'relationship', moves: ['meet', 'bench', 'trim', 'explain', 'brief'] },
+      { title: 'A shorter lunch', setup: 'An assembly leaves time for just one plan at lunch. Mika can catch Jay to agree on a Thursday slot or give the puzzle to a new solver.', art: 'outside', moves: ['move', 'lab', 'scope'] },
+      { title: 'A spare table', setup: 'Mika can put her name down to run a whole puzzle by herself. A classmate is also free for a test, and this could be Mika’s last chance to change a clue.', art: 'relationship', moves: ['meet', 'bench', 'reserve', 'trim', 'explain', 'brief'] },
       { title: 'Keep the surprise', setup: 'The open table is tomorrow. Mika can spend her last slot with a tester, repairing a clue she knows is misleading, or getting the puzzle ready to hand over.', art: 'emotion', moves: ['meet', 'bench', 'apology', 'scope', 'brief'] },
       { title: 'Where do I start?', setup: 'A visitor sits down with the puzzle between them. Mika can let them try the opening or set out the whole puzzle and see where they end up.', art: 'puzzle' }
     ],
@@ -136,9 +129,7 @@ const WEEK_STORIES = {
     ending: {
       full: 'A visitor follows the opening clue, chooses the right envelope, and grins when they turn over the hidden piece.',
       starter: 'A visitor reads the first clue and reaches straight for the right piece.',
-      starterStall: 'The first clue could point to two places. The visitor tries the wrong one and asks Mika for the answer.',
       fullStall: 'The solver has an answer that fits the riddle, but it leads to an empty envelope. The game stops there.',
-      draft: 'Someone looks over the sketch and suggests giving a new player just one place to begin.',
       polish: 'The envelope patterns help the visitor tell the clues apart.',
       brief: 'The visitor gets started on their own using the start card.'
     }
@@ -153,7 +144,7 @@ const WEEK_STORIES = {
       { title: 'The flap at the end', setup: 'Noor and Ari plan to read her comic together on Thursday. Tonight, Noor could add a surprise fold or read the short version with her cousin, who’s leaving early in the morning.', art: 'opportunity' },
       { title: 'Hand it over closed', setup: 'Noor’s cousin found the right edge after Noor marked it. The surprise fold is still on paper. After class, Ari could talk about moving their reading to Friday.', late: 'Noor stayed up adding the extra flap after her cousin left. She still hasn’t watched anyone open the comic. Ari can talk about moving their reading to Friday.', art: 'routine', moves: ['scope', 'move'] },
       { title: 'The art room is busy', setup: 'The windy weather has moved the outdoor club into the art room. Noor can find a reader, work on a fold or the cover, or catch Ari to talk about Friday.', art: 'outside', moves: ['lab', 'move', 'scope', 'brief'] },
-      { title: 'Read or refold?', setup: 'Ari can read the comic at lunch. Noor could use that time to work with the heavy paper and try one change to the fold.', art: 'relationship', moves: ['meet', 'bench', 'scope', 'brief'] },
+      { title: 'Read or refold?', setup: 'Ari can read the comic at lunch. Noor could use that time to try one change to the fold, or sign up to run a table of her own.', art: 'relationship', moves: ['meet', 'bench', 'reserve', 'scope', 'brief'] },
       { title: 'A second look', setup: 'Noor has time for one last reader or one last repair. A reader who’s already seen the surprise can’t help her find out when it appears.', art: 'emotion', moves: ['meet', 'bench', 'apology', 'scope', 'brief'] },
       { title: 'Let the reader open it', setup: 'A visitor holds out a hand for Noor’s comic. She can hand over the shorter story or give them the version with the extra fold.', art: 'comic' }
     ],
@@ -170,9 +161,7 @@ const WEEK_STORIES = {
     ending: {
       full: 'A visitor follows the cat through the short story, opens the extra flap, and laughs at the surprise.',
       starter: 'A visitor finds the opening, follows the cat home, and closes the little comic smiling.',
-      starterStall: 'A visitor opens the back first, then flips the paper around. They can’t tell where the story starts.',
       fullStall: 'The visitor pulls the loose flap first and sees the surprise before they meet the cat.',
-      draft: 'A visitor looks at the panels laid flat and points to the first picture they want to read.',
       polish: 'The visitor notices the cat on the closed cover first.',
       brief: 'The title gives the visitor a place to begin.'
     }

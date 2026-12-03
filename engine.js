@@ -1,14 +1,17 @@
 /* Stable choice IDs are the saved record. Replaying them derives the same story and result. */
 const WeekGame = (() => {
-  const version = 5;
+  const version = 6;
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const showcaseDay = days.length - 1;
-  const cast = Object.entries(WEEK_STORIES).map(([id, story]) => ({ id, ...story }));
+  const deadline = showcaseDay - 1;
+  const cast = Object.entries(WEEK_STORIES).map(([id, story]) => ({
+    id, ...story, soloSignupDay: story.scenes.findIndex(scene => scene.moves?.includes('reserve'))
+  }));
   const showcaseLabels = {
     'full-demo': 'The full demo worked',
     'starter-demo': 'The starter demo worked',
-    stalled: 'The demo stalled',
-    draft: 'Visitors saw a draft'
+    stalled: 'Your demo was stopped',
+    'lost-slot': 'You lost your table'
   };
 
   function start(id) {
@@ -16,7 +19,7 @@ const WeekGame = (() => {
     return person ? {
       person, day: 0, phase: 'choice', late: false, checked: false, extension: 'absent',
       polished: false, briefed: false, answerShared: false, appointment: person.promise.day, promise: 'pending',
-      reachedOut: false, showcase: null, turns: [], moves: []
+      reachedOut: false, soloReserved: false, showcase: null, turns: [], moves: []
     } : null;
   }
 
@@ -26,6 +29,20 @@ const WeekGame = (() => {
 
   function fullReady(state) {
     return state.extension === 'ready' && state.checked;
+  }
+
+  function admission(state) {
+    const partnerReady = state.promise === 'kept' || state.promise === 'rescheduled';
+    return { partnerReady, paired: partnerReady && state.checked, solo: state.soloReserved && fullReady(state) };
+  }
+
+  function loseTable(state) {
+    const { partnerReady } = admission(state);
+    const reasons = [
+      partnerReady ? 'The starter hadn’t been checked.' : `${state.person.partner} took another job after the missed meetup.`,
+      state.soloReserved ? 'Your solo slot required a working full demo.' : 'Solo signup had already closed.'
+    ];
+    return { kind: 'lost-slot', text: `${reasons.join(' ')} The host gave your Saturday table to someone on the waiting list.` };
   }
 
   function scope(state) {
@@ -53,6 +70,7 @@ const WeekGame = (() => {
       lab: () => lab(state),
       bench: () => bench(state),
       repair: () => state.extension === 'fault' ? 'fix' : null,
+      reserve: () => !state.soloReserved ? 'reserve' : null,
       trim: () => state.extension === 'rough' || state.extension === 'fault' || state.extension === 'setting' ? 'trim' : null,
       move: () => state.promise === 'pending' && state.appointment === person.promise.day &&
         state.day < Math.min(person.promise.day, person.promise.alternate) ? 'move' : null,
@@ -72,14 +90,14 @@ const WeekGame = (() => {
     const { day, person } = state;
     if (day === 0) return ['late', 'stop'].map(id => workChoice(state, id));
     if (day === showcaseDay) {
-      const choices = [
-        { id: 'starter', label: `Show the ${person.starter.toLowerCase()}`,
-          stake: state.checked ? 'Someone has tried this version.' : 'Visitors would be the first to try it.' },
-        { id: 'draft', label: 'Show how it’s meant to work', stake: 'Get a reaction without running the demo.' }
-      ];
-      if (state.extension !== 'absent' && state.extension !== 'deferred') choices.unshift({
-        id: 'full', label: `Demo the ${person.extension.toLowerCase()} too`, stake: fullStake(state)
+      const { paired, solo } = admission(state);
+      const choices = [];
+      if (solo || (paired && state.extension !== 'absent' && state.extension !== 'deferred')) choices.push({
+        id: 'full', label: paired ? `Demo the ${person.extension.toLowerCase()} too` : 'Run your full solo demo',
+        stake: `${fullStake(state)}${fullReady(state) ? '' : ' The host gives each project one attempt.'}`
       });
+      if (paired) choices.push({ id: 'starter', label: `Show the ${person.starter.toLowerCase()}`,
+        stake: `Run the checked version with ${person.partner}.` });
       return choices;
     }
     return activities(state).map(id => workChoice(state, id));
@@ -99,10 +117,13 @@ const WeekGame = (() => {
     if (id === 'move') return { id, label: `Ask ${person.partner} to move the plan to ${days[person.promise.alternate]}`,
       stake: 'Use this time to talk it through together.' };
     if (id === 'meet') return { id, label: person.promise.task,
-      stake: state.answerShared ? `${person.partner} already knows the answer.` : person.promise.tests === false ?
-        'Keep the time you promised.' : 'Keep your plan and see how the starter works.' };
+      stake: state.answerShared ? `Confirm ${person.partner} for Saturday. This run uses a known answer.` : person.promise.tests === false ?
+        `Confirm ${person.partner} for Saturday.` : `Confirm ${person.partner} for Saturday and check the starter.` };
     if (id === 'apology') return { id, label: `Tell ${person.partner} what happened`,
       stake: 'Make time to talk about the missed plan.' };
+    if (id === 'reserve') return { id, label: 'Sign up to run the table alone', stake: waiting(state) ?
+      `You’ll miss ${person.partner} today. Your solo slot needs the full version ready by Friday.` :
+      'Use this slot to sign up. The full version has to work by Friday.' };
     const copy = id === 'finish-day' ? ['Leave the rest of today open'] : person.work[id === 'check' ? 'early' : id];
     const stake = waiting(state) ? `This overlaps with the time you promised ${person.partner}.` : copy[2];
     return { id, label: copy[0], stake };
@@ -110,13 +131,14 @@ const WeekGame = (() => {
 
   function showcase(state, id) {
     const { person } = state;
-    if (id === 'draft') return { kind: 'draft', text: person.ending.draft };
     const full = id === 'full';
-    const ready = full ? fullReady(state) : state.checked;
-    if (!ready) return { kind: 'stalled', text: full && state.extension === 'setting' ?
-      person.setting.stalled : full ? person.ending.fullStall : person.ending.starterStall };
+    const route = admission(state).paired ? 'paired' : 'solo';
+    if (full && !fullReady(state)) {
+      const fault = state.extension === 'setting' ? person.setting.stalled : person.ending.fullStall;
+      return { kind: 'stalled', route, text: `${fault} The host stops the demo and gives the rest of your slot to the next project.` };
+    }
     const detail = [person.ending[id], state.polished && person.ending.polish, state.briefed && person.ending.brief].filter(Boolean);
-    return { kind: full ? 'full-demo' : 'starter-demo', text: detail.join(' ') };
+    return { kind: full ? 'full-demo' : 'starter-demo', route, text: detail.join(' ') };
   }
 
   function resolve(state, id) {
@@ -139,12 +161,14 @@ const WeekGame = (() => {
         return { patch: { extension: setting ? 'setting' : 'ready' },
           text: setting ? person.setting.result : work.fix[1], changes: [setting ? 'setting' : 'fixed'] };
       }
+      case 'reserve': return { patch: { soloReserved: true },
+        text: 'The host puts your name down for a solo slot. They’ll hold it until Friday for a working full version.', changes: ['reserved'] };
       case 'move': return { patch: { appointment: person.promise.alternate },
         text: `${person.partner} agrees to ${days[person.promise.alternate]} and makes time for the new plan.`, changes: ['moved'] };
       case 'meet': {
         const checked = state.checked || (person.promise.tests !== false && !state.answerShared);
         return { patch: { checked, promise: state.appointment === person.promise.day ? 'kept' : 'rescheduled' },
-          text: state.answerShared ? person.promise.spoiled : person.promise.together,
+          text: `${state.answerShared ? person.promise.spoiled : person.promise.together} ${person.partner} confirms they can help at your table on Saturday.`,
           changes: checked && !state.checked ? ['kept', 'checked'] : ['kept'] };
       }
       case 'apology': return { patch: { reachedOut: true }, text: person.promise.apology ??
@@ -160,7 +184,7 @@ const WeekGame = (() => {
     if (!state || typeof move !== 'string') return null;
     if (state.phase === 'result' && move === 'next') {
       const moves = [...state.moves, move];
-      return state.day === showcaseDay ? { ...state, phase: 'summary', moves } :
+      return state.showcase ? { ...state, phase: 'summary', moves } :
         { ...state, day: state.day + 1, phase: 'choice', moves };
     }
     const choice = options(state).find(option => option.id === move);
@@ -168,9 +192,11 @@ const WeekGame = (() => {
     const { patch, changes, text } = resolve(state, move);
     const overlapped = waiting(state) && move !== 'meet';
     const consequence = overlapped ? `${state.person.partner} waited and then went ahead with other plans.` : '';
-    const turn = { ...choice, day: state.day, text, consequence, changes: overlapped ? [...changes, 'missed'] : changes };
-    return { ...state, ...patch, promise: overlapped ? 'missed' : patch.promise ?? state.promise,
-      phase: 'result', turns: [...state.turns, turn], moves: [...state.moves, move] };
+    const next = { ...state, ...patch, promise: overlapped ? 'missed' : patch.promise ?? state.promise };
+    const { paired, solo } = admission(next);
+    if (state.day === deadline && !paired && !solo) next.showcase = loseTable(next);
+    const turn = { ...choice, day: state.day, text, consequence, changes: [...changes, ...(overlapped ? ['missed'] : [])] };
+    return { ...next, phase: 'result', turns: [...state.turns, turn], moves: [...state.moves, move] };
   }
 
   function snapshot(state) {
@@ -205,9 +231,7 @@ const WeekGame = (() => {
     const choices = options(state);
     let context = '';
     if (phase === 'choice' && day === showcaseDay) {
-      context = state.promise === 'missed' ? person.promise.absent ??
-        `${person.partner} is busy with the other plan made after the missed meetup.` :
-        `${person.partner} stops by to see what visitors try.`;
+      context = admission(state).paired ? `${person.partner} is here to help run the table.` : 'You checked in for the solo slot. The host sends visitors to your table.';
     } else if (phase === 'choice' && waiting(state)) {
       context = `You promised to ${person.promise.task.charAt(0).toLowerCase() + person.promise.task.slice(1)} today.`;
     } else if (phase === 'choice' && state.promise === 'pending' && day === person.promise.day && appointment !== day) {
@@ -217,8 +241,10 @@ const WeekGame = (() => {
     } else if (state.extension === 'fault' && choices.some(option => option.id === 'fix')) {
       context = person.faultClue;
     }
+    const won = state.showcase?.kind === 'starter-demo' || state.showcase?.kind === 'full-demo';
     return { scene, setup, context, choices, result: phase === 'result' ? state.turns.at(-1) : null,
-      promise: promiseResult(state), showcase: state.showcase && { ...state.showcase, label: showcaseLabels[state.showcase.kind] } };
+      admission: admission(state), promise: promiseResult(state),
+      showcase: state.showcase && { ...state.showcase, won, label: showcaseLabels[state.showcase.kind] } };
   }
 
   return { cast, days, showcaseDay, start, options, step, snapshot, restore, view };

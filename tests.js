@@ -27,11 +27,11 @@ const play = (moves, id) => moves.reduce(day, start(id));
 const jay = start();
 assert.equal(Game.start('unknown'), null);
 assert.equal(Game.step(jay, 'next'), null);
-assert.equal(Game.restore({ version: 4, character: 'jay', moves: [] }), null);
-assert.equal(Game.restore({ version: 5, character: 'jay', moves: ['next'] }), null);
-assert.equal(Game.restore({ version: 5, character: 'jay', moves: [['late']] }), null);
-assert.equal(Game.restore({ version: 5, character: 'jay', moves: ['late', 'next', 'check'] }), null);
-assert.equal(Game.restore({ version: 5, character: 'jay', moves: Array(13).fill('next') }), null);
+assert.equal(Game.restore({ version: 5, character: 'jay', moves: [] }), null);
+assert.equal(Game.restore({ version: 6, character: 'jay', moves: ['next'] }), null);
+assert.equal(Game.restore({ version: 6, character: 'jay', moves: [['late']] }), null);
+assert.equal(Game.restore({ version: 6, character: 'jay', moves: ['late', 'next', 'check'] }), null);
+assert.equal(Game.restore({ version: 6, character: 'jay', moves: Array(13).fill('next') }), null);
 
 const tired = day(jay, 'late');
 const rested = day(jay, 'stop');
@@ -51,7 +51,14 @@ assert.match(Game.view(agreed).context, /expecting you on Friday/);
 assert.match(Game.options(original).find(choice => choice.id === 'fix').stake, /overlaps/);
 assert.equal(Game.options(agreed).find(choice => choice.id === 'fix').stake, undefined);
 const missed = day(original, 'fix');
-const contacted = day(missed, 'apology');
+const lastChance = step(missed, 'apology');
+assert.equal(lastChance.extension, 'ready');
+assert.equal(lastChance.showcase.kind, 'lost-slot');
+assert.match(lastChance.showcase.text, /gave your Saturday table to someone on the waiting list/);
+assert.equal(Game.step(lastChance, 'full'), null);
+const contacted = step(lastChance, 'next');
+assert.equal(contacted.phase, 'summary');
+assert.equal(contacted.day, Game.showcaseDay - 1);
 assert.equal(contacted.promise, 'missed');
 assert.match(Game.view(contacted).promise.detail, /spoke afterward/);
 assert.ok(choices(day(agreed, 'fix')).includes('meet'));
@@ -59,7 +66,7 @@ assert.ok(choices(day(agreed, 'fix')).includes('meet'));
 for (const [moves, project, promise] of [
   [['late', 'move', 'test', 'fix', 'meet', 'full'], 'full-demo', 'rescheduled'],
   [['late', 'polish', 'test', 'meet', 'fix', 'full'], 'full-demo', 'kept'],
-  [['late', 'polish', 'test', 'fix', 'apology', 'full'], 'full-demo', 'missed'],
+  [['late', 'polish', 'test', 'reserve', 'fix', 'full'], 'full-demo', 'missed'],
   [['stop', 'check', 'build', 'meet', 'test', 'starter'], 'starter-demo', 'kept'],
   [['late', 'polish', 'move', 'brief', 'meet', 'full'], 'stalled', 'rescheduled']
 ]) {
@@ -67,6 +74,14 @@ for (const [moves, project, promise] of [
   assert.equal(run.showcase.kind, project);
   assert.equal(run.promise, promise);
 }
+const solo = play(['late', 'polish', 'test', 'reserve', 'fix']);
+assert.deepEqual(choices(solo), ['full']);
+assert.equal(Game.view(solo).admission.solo, true);
+assert.equal(Game.view(solo).admission.paired, false);
+const reserveButUnready = play(['late', 'polish', 'move', 'reserve', 'test']);
+assert.equal(reserveButUnready.showcase.kind, 'lost-slot');
+assert.match(reserveButUnready.showcase.text, /solo slot required a working full demo/);
+assert.equal(Game.step(reserveButUnready, 'starter'), null);
 
 const ariFriday = play(['late', 'move', 'polish', 'meet'], 'ari');
 assert.ok(!choices(ariFriday).includes('test'), 'The hall speaker stays packed on Friday');
@@ -84,6 +99,7 @@ const mikaSpoiled = play(['late', 'explain', 'move', 'meet'], 'mika');
 assert.equal(mikaSpoiled.promise, 'rescheduled');
 assert.equal(mikaSpoiled.checked, false);
 assert.match(mikaSpoiled.turns.at(-1).text, /remembers the answer/);
+assert.equal(day(mikaSpoiled, 'polish').showcase.kind, 'lost-slot');
 assert.equal(play(['late', 'polish', 'move', 'meet'], 'mika').checked, true);
 const noorUnchecked = play(['late', 'polish'], 'noor');
 assert.ok(choices(noorUnchecked).includes('check'));
@@ -128,6 +144,20 @@ for (const person of Game.cast) {
   for (const saturday of frontier) {
     paths++;
     assert.notEqual(saturday.promise, 'pending');
+    if (saturday.phase === 'summary') {
+      assert.equal(saturday.day, Game.showcaseDay - 1);
+      assert.equal(saturday.showcase.kind, 'lost-slot');
+      assert.deepEqual(choices(saturday), []);
+      assert.equal(Game.view(saturday).showcase.won, false);
+      assert.equal(Game.step(saturday, 'full'), null);
+      results.add('lost-slot');
+      finished++;
+      continue;
+    }
+    const { paired, solo: signedUpAlone } = Game.view(saturday).admission;
+    assert.ok(paired || signedUpAlone);
+    assert.ok(!choices(saturday).includes('draft'));
+    assert.equal(choices(saturday).includes('starter'), paired);
     for (const choice of choices(saturday)) {
       const result = step(saturday, choice);
       const recap = step(result, 'next');
@@ -136,24 +166,32 @@ for (const person of Game.cast) {
       assert.equal(recap.turns.length, Game.days.length);
       assert.equal(Game.step(recap, 'next'), null);
       assert.ok(Game.view(recap).showcase.label);
-      results.add(`${recap.showcase.kind}/${recap.promise}`);
-      if (choice === 'full' && saturday.extension !== 'ready') assert.equal(recap.showcase.kind, 'stalled');
-      if (choice === 'starter' && !saturday.checked) assert.equal(recap.showcase.kind, 'stalled');
+      results.add(`${recap.showcase.kind}/${recap.promise}/${recap.showcase.route}`);
+      if (choice === 'full' && saturday.extension !== 'ready') {
+        assert.equal(recap.showcase.kind, 'stalled');
+        assert.match(recap.showcase.text, /gives the rest of your slot to the next project/);
+        assert.equal(Game.step(result, 'starter'), null);
+      }
       finished++;
     }
   }
-  assert.ok(results.has('full-demo/kept') || results.has('full-demo/rescheduled'), person.id);
-  assert.ok(results.has('starter-demo/kept'), person.id);
-  assert.ok(results.has('full-demo/missed'), person.id);
-  assert.ok(results.has('stalled/missed'), person.id);
+  assert.ok(results.has('lost-slot'), person.id);
+  assert.ok(results.has('full-demo/kept/paired') || results.has('full-demo/rescheduled/paired'), person.id);
+  assert.ok(results.has('starter-demo/kept/paired'), person.id);
+  assert.ok(results.has('full-demo/missed/solo'), person.id);
+  assert.ok(results.has('stalled/kept/paired'), person.id);
 
-  const scopePriority = ['late', 'build', 'polish', 'fix', 'test', 'check', 'brief', 'full', 'starter', 'draft'];
+  const scopePriority = ['late', 'build', 'polish', 'fix', 'test', 'check', 'brief', 'full', 'starter'];
   let greedy = start(person.id);
   while (greedy.phase !== 'summary') {
     const available = choices(greedy);
     greedy = day(greedy, scopePriority.find(move => available.includes(move)) ?? available[0]);
   }
-  assert.ok(greedy.showcase.kind !== 'full-demo' || greedy.promise === 'missed', person.id);
+  assert.equal(Game.view(greedy).showcase.won, false, person.id);
+
+  let first = start(person.id);
+  while (first.phase !== 'summary') first = day(first, choices(first)[0]);
+  assert.equal(Game.view(first).showcase.won, false, person.id);
 }
 
 console.log(`PASS: five characters, ${paths} weekday paths, ${finished} complete runs, and replay after every move.`);

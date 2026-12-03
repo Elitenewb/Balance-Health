@@ -16,7 +16,7 @@ Then open [the local game](http://127.0.0.1:8765/). To host the game as a static
 
 Start with Jay’s co-op level or choose Ari, Sam, Mika, or Noor. Read the scene and make one decision a day. People and places have different schedules. Adding something to the project, testing whether it works, and keeping an appointment can take the same afternoon. If you agree on a new time before the appointment, the game follows the new plan.
 
-At Saturday’s showcase, choose what to put in visitors’ hands. The result shows what they could actually use and whether you kept the promise, agreed on a change and followed through, or missed it. Sunday’s recap shows which choices led there. Replay to try a different plan on the same week.
+By Friday, either check the starter and confirm your partner or sign up solo on the stated day and get the full version working. The host gives your table to the waiting list if both routes fall through. At the showcase you get one attempt. A stalled demo ends your turn at the table. The recap shows the week’s outcome and what happened to your promise. Replay to try a different plan on the same week.
 
 Trusted-adult support is available from Help. The recap includes a decision journal and reflection prompts.
 
@@ -29,7 +29,7 @@ Before using the game in class, try it on a representative device. Watch for stu
 ## Implementation and checks
 
 - `content.js` holds five authored weeks, their opportunities, and the different outcomes. `engine.js` derives choices and results from a versioned choice history.
-- `app.js` saves the current run, the most recent previous run per character, and sound preferences under `balance-v5`. The sound preference carries over from the previous release. Redesigned weeks start from Monday.
+- `app.js` saves the current run, the most recent previous run per character, and sound preferences under `balance-v6`. The sound preference carries over. The new rules start with a fresh run.
 - Run `node tests.js` to enumerate every weekday path, test the showcase choices and commitment outcomes, and check replay at each step.
 - Update the shared asset version in `index.html` when releasing HTML, JavaScript, or CSS changes.
 

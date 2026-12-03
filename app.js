@@ -93,7 +93,7 @@ function readAloud() {
 function help() {
   showDialog('Help & support', `<div class="help-copy">
     <h3>How to play</h3>
-    <p>By Friday, check the starter and confirm your partner, or sign up solo and get the full version working. The host gives away your table if you miss both routes. At the showcase you get one attempt to run your demo.</p>
+    <p>To keep your Saturday table, finish one plan by Friday. Test the smaller project and meet your partner, or sign up on your own and get the full project working. You get one try at the showcase.</p>
     <h3>Talk to a trusted adult</h3>
     <p>A teacher, school counsellor, nurse, caregiver or another trusted adult can listen and help. You can ask privately and try another trusted adult if you still need help.</p>
     <p>Meals, water, rest, toilets and medical care are always available in the story.</p>
@@ -136,35 +136,48 @@ function dayRail() {
   }).join('')}</ol>`;
 }
 
-function projectBoard(view) {
-  const { person, checked, extension } = run;
-  const projectStates = {
-    absent: 'On paper', rough: 'Built · still to test', fault: 'Problem found', setting: 'Seal still drying', ready: 'Checked', deferred: 'Set aside'
-  };
-  if (person.setting) projectStates.ready = run.day < WeekGame.showcaseDay ? 'Sealed for Saturday' : 'Seal set';
-  const extensionTone = extension === 'ready' ? 'ready' : extension === 'fault' || extension === 'setting' ? 'caution' : '';
-  return `<aside id="project-board" class="project-board" aria-labelledby="project-title">
-    <div class="board-head">${art(person.id)}<div><p>${escapeText(person.name)}’s week</p><h2 id="project-title" tabindex="-1">Your plans</h2></div></div>
-    ${run.day < WeekGame.showcaseDay ? art(person.artifact, 'board-art') : ''}
-    <section class="board-goal" aria-labelledby="board-goal-title">
-      <h3 id="board-goal-title">${escapeText(person.project)}</h3>
-      <dl><div><dt>${escapeText(person.starter)}</dt><dd class="${checked ? 'ready' : ''}">${checked ? 'Checked' : 'Still to test'}</dd></div>
-        <div><dt>${escapeText(person.extension)}</dt><dd class="${extensionTone}">${projectStates[extension]}</dd></div></dl>
-    </section>
-    <section class="board-promise" aria-label="Promise">
-      <h3>${escapeText(view.promise.label)}</h3><p>${escapeText(view.promise.detail)}</p>
-    </section>
-    <section class="board-promise" aria-label="Showcase table">${tableStatus(view)}</section>
-  </aside>`;
+function planStep({ title, detail, done, total, visual, blocked = false }) {
+  const state = done === total ? 'ready' : blocked ? 'blocked' : done > 0 ? 'started' : 'pending';
+  return `<li class="plan-step ${state}">
+    <div class="plan-step-art" aria-hidden="true">${visual}</div>
+    <div class="plan-meter" aria-hidden="true">${Array.from({ length: total }, (_, index) =>
+      `<span${index < done ? ' class="filled"' : ''}></span>`).join('')}</div>
+    <strong>${escapeText(title)}</strong><span class="plan-step-detail">${escapeText(detail)}</span>
+  </li>`;
 }
 
-function tableStatus(view) {
-  const { paired, solo } = view.admission;
-  if (paired || solo) return `<h3>Table secured</h3><p>${paired ? `Run it with ${escapeText(run.person.partner)}.` : 'Your solo demo is ready.'}</p>`;
-  const signupClosed = run.day > run.person.soloSignupDay || (run.day === run.person.soloSignupDay && run.phase === 'result');
-  const signup = run.soloReserved ? 'Solo reserved · full demo needed' : signupClosed ?
-    'Solo signup closed' : `Solo signup ${WeekGame.days[run.person.soloSignupDay]} · full demo needed`;
-  return `<h3>Friday deadline</h3><p>Checked starter + ${escapeText(run.person.partner)} confirmed, or a ready solo demo.</p><p>${signup}</p>`;
+function projectBoard({ admission }) {
+  const { person, checked, extension, appointment, promise, soloReserved } = run;
+  const partner = WeekGame.cast.find(character => character.name === person.partner);
+  const meetingMissed = promise === 'missed';
+  const signupClosed = run.day > person.soloSignupDay || (run.day === person.soloSignupDay && run.phase === 'result');
+  const projectProgress = {
+    absent: [0, `Add the ${person.extension.toLowerCase()}`], rough: [1, 'Needs a test'], fault: [2, 'Needs a fix'],
+    setting: [2, 'Seal still drying'], ready: [3, 'Ready'], deferred: [0, 'Set aside']
+  };
+  const [built, workLeft] = projectProgress[extension];
+  return `<aside id="project-board" class="project-board" aria-labelledby="project-title">
+    <h2 id="project-title" tabindex="-1">${escapeText(person.goal)}</h2>
+    <p class="board-deadline">${admission.paired || admission.solo ? 'You have a table.' : 'Finish either plan by Friday to keep your table.'}</p>
+    <section class="board-route" aria-labelledby="paired-plan">
+      <h3 id="paired-plan">With ${escapeText(person.partner)}</h3>
+      <ul class="plan-steps">
+        ${planStep({ title: person.starter, detail: checked ? 'Tested' : 'Needs a test',
+          done: checked ? 2 : 1, total: 2, visual: art(person.artifact, 'plan-art-starter') })}
+        ${planStep({ title: 'Partner', detail: admission.partnerReady ? 'Coming Saturday' : meetingMissed ? 'Missed' : `Meet ${WeekGame.days[appointment]}`,
+          done: Number(admission.partnerReady), total: 1, visual: art(partner.id, 'plan-art-person'), blocked: meetingMissed })}
+      </ul>
+    </section>
+    <section class="board-route" aria-labelledby="solo-plan">
+      <h3 id="solo-plan">On your own</h3>
+      <ul class="plan-steps">
+        ${planStep({ title: person.fullProject, detail: workLeft, done: built, total: 3,
+          visual: art(person.artifact, 'plan-art-full'), blocked: extension === 'setting' || extension === 'deferred' })}
+        ${planStep({ title: 'Solo table', detail: soloReserved ? 'Booked' : signupClosed ? 'Sign-up closed' : `Sign up ${WeekGame.days[person.soloSignupDay]}`,
+          done: Number(soloReserved), total: 1, visual: '<span class="plan-calendar"></span>', blocked: signupClosed })}
+      </ul>
+    </section>
+  </aside>`;
 }
 
 function outcomeCard(heading, label, detail, tone) {
@@ -207,9 +220,8 @@ function weekView() {
           ${view.context ? `<p class="scene-context">${escapeText(view.context)}</p>` : ''}</div>
       </header>
       <div class="scene-actions">
-        ${!view.result && (run.day === 0 || run.day === WeekGame.showcaseDay - 1) ? `<div class="table-notice">${tableStatus(view)}</div>` : ''}
         ${view.result ? resultView(view.result) : choicesView(view)}
-        <button type="button" class="jump-to-project" data-action="project">See your project and promise <span aria-hidden="true">↓</span></button>
+        <button type="button" class="jump-to-project" data-action="project">See goal and progress <span aria-hidden="true">↓</span></button>
       </div>
     </section>
     ${projectBoard(view)}

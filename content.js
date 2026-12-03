@@ -2,11 +2,12 @@
 const WEEK_STORIES = {
   jay: {
     name: 'Jay', partner: 'Mika', project: 'Co-op game level', artifact: 'level',
+    goal: 'Let visitors try your game on Saturday', fullProject: 'Both islands',
     starter: 'First island', extension: 'Second island',
     faultClue: 'The switch still drops the bridge before Player Two crosses.',
     promise: { day: 3, alternate: 4, task: 'Give Mika the first turn', together: 'Mika takes the second controller. The two players get across the first island, and Jay straightens out the checkpoint as they go.' },
     scenes: [
-      { title: 'One more island?', setup: 'Jay has promised to playtest with Mika on Thursday. The first island is built. She could add the second tonight, but the club’s two controllers are only free before class tomorrow.', art: 'decisions/jay-1', artDescription: "A game editor, a sketch of a second island, and a clock on Jay’s desk." },
+      { title: 'One more island?', setup: 'Jay has built the first island in her game. Mika’s coming to test it on Thursday. If Jay stays up building a second island tonight, she’ll miss her chance to test with two controllers before class tomorrow.', art: 'decisions/jay-1', artDescription: "A game editor, a sketch of a second island, and a clock on Jay’s desk." },
       { title: 'Before the bell', setup: 'Jay can fit one thing around school today. Both controllers are free until the bell. After school, she could work at home or catch Mika before Mika’s bus.', late: 'Jay stayed up adding the second island and missed the early controller session. After school she can polish the level or catch Mika before Mika’s bus.', art: 'decisions/jay-2', artDescription: "Two game controllers inside the club room, with a school clock above the door.", moves: ['scope', 'early', 'move'] },
       { title: 'One lab slot', setup: 'Rain sends the other clubs indoors. Jay can take the last lab slot to try the route with two controllers, or leave while Mika is still at the gate to talk about their playtest.', art: 'decisions/jay-3', artDescription: "Rain at the windows and one free computer station with two controllers.", moves: ['lab', 'scope', 'move'] },
       { title: 'The workbench closes at four', setup: 'The lab assistant has time to help with one problem. It’s also your last chance to sign up for a solo table. Both overlap with the time you promised Mika.', art: 'decisions/jay-4', artDescription: "A workbench and a two-seat playtest station beneath the same clock.", moves: ['bench', 'meet', 'reserve', 'scope', 'brief'] },
@@ -14,7 +15,7 @@ const WEEK_STORIES = {
       { title: 'Hand over the controls', setup: 'Two visitors sit down at Jay’s table. “Can we both play?” one asks. Jay has to decide how much of the level to load.', art: 'decisions/jay-6', artDescription: "Two visitors wait beside game controllers before the level starts." }
     ],
     work: {
-      stop: ['Close the editor and pack for the morning', 'Jay leaves the second island on paper and packs for the early controller session.'],
+      stop: ['Stop for tonight so you can test tomorrow', 'Jay leaves the second island on paper and packs for the early controller session.'],
       late: ['Stay up and build the second island', 'Jay can walk to the second island on her own. She shuts the laptop late, with the two-player route still to try.'],
       build: ['Build the second island', 'Jay connects the second island to the route. She still needs to see what happens with two players.'],
       polish: ['Add lights to the route', 'Jay puts lights along the path. From the start, the way across looks easier to see.'],
@@ -34,11 +35,12 @@ const WEEK_STORIES = {
   },
   ari: {
     name: 'Ari', partner: 'Sam', project: 'Three-part track', artifact: 'track',
+    goal: 'Play your track on Saturday', fullProject: 'Full track',
     starter: 'Opening mix', extension: 'Quiet middle',
     faultClue: 'The bass disappears on the showcase speaker during the quiet section.',
     promise: { day: 4, alternate: 3, task: 'Give Sam the first listen', together: 'Sam puts on the headphones. When Sam loses the beat, Ari drops a drum sound back in and they listen through the opening again.' },
     scenes: [
-      { title: 'The sound after the beat', setup: 'Sam recorded the gate that starts Ari’s track. Ari promised him the first listen on Friday. The music room opens early tomorrow, but Ari has an idea for a quiet middle he could make tonight.', art: 'decisions/ari-1', artDescription: "A recorder sits by Ari’s mix, with a gate visible through the window." },
+      { title: 'The sound after the beat', setup: 'Ari has a short track and has promised Sam the first listen on Friday. He could add a quiet section tonight. If he stays up mixing it, he’ll miss his early turn in the music room.', art: 'decisions/ari-1', artDescription: "A recorder sits by Ari’s mix, with a gate visible through the window." },
       { title: 'A spare pair of headphones', setup: 'Ari has a few minutes with the headphones before class. Sam is also near the music room, and could move their Friday listen to Thursday if they talk it through now.', late: 'Ari stayed up mixing the middle and missed his turn with the headphones. Sam can still talk after class about moving their first listen.', art: 'decisions/ari-2', artDescription: "Headphones wait in the school music room beneath a wall clock.", moves: ['early', 'scope', 'move'] },
       { title: 'The big speaker', setup: 'Ari has a short turn with the actual showcase speaker today. What works in headphones can sound different in the hall. Sam needs notice if they’re moving the first listen.', art: 'decisions/ari-3', artDescription: "Headphones and the hall’s large speaker sit on the same stage.", moves: ['lab', 'move', 'scope'] },
       { title: 'Last day in the hall', setup: 'The speaker is being packed for Saturday. Ari can use this slot to work on the mix in the hall or go to the desk and reserve a solo table.', art: 'decisions/ari-4', artDescription: "The hall speaker is beside its carry case, near the signup desk.", moves: ['reserve', 'meet', 'bench', 'scope', 'brief'] },
@@ -67,6 +69,7 @@ const WEEK_STORIES = {
   },
   sam: {
     name: 'Sam', partner: 'Noor', project: 'Tabletop water wheel', artifact: 'exhibit',
+    goal: 'Show your wheel on Saturday', fullProject: 'Water-powered wheel',
     starter: 'Hand-turned wheel', extension: 'Water chute',
     faultClue: 'The chute leaks at the join. The seal needs a full day before it can get wet.',
     setting: { from: 4, stake: 'The new seal will still be soft at the showcase.',
@@ -75,7 +78,7 @@ const WEEK_STORIES = {
     promise: { day: 3, alternate: 4, task: 'Help Noor carry the display boards', tests: false,
       together: 'Sam meets Noor at the art room and they get the wide boards through the double doors together.' },
     scenes: [
-      { title: 'A wheel that turns by itself', setup: 'Sam’s model wheel turns by hand. He wants water to make it move on Saturday. He’s also promised to help Noor carry display boards on Thursday, right when the workshop is open.', art: 'decisions/sam-1', artDescription: "Sam’s hand-turned wheel, a separate water chute, and display boards." },
+      { title: 'A wheel that turns by itself', setup: 'Sam can turn his model wheel by hand. He could build a chute tonight to let water turn it, but staying up would cost him his turn with the school tools before class. He’s promised to help Noor carry her display boards on Thursday.', art: 'decisions/sam-1', artDescription: "Sam’s hand-turned wheel, a separate water chute, and display boards." },
       { title: 'Before the tools go away', setup: 'A teacher has the hand tools out before class. Sam can check the wheel, work on the chute, or go to the desk to reserve a solo table with space for water.', late: 'Sam missed the early tool session. He can work on the model, catch Noor to move their meetup, or reserve a solo table with space for water.', art: 'decisions/sam-2', artDescription: "Hand tools, Sam’s wheel, and a blank table slip wait on the bench.", moves: ['early', 'scope', 'reserve', 'move'] },
       { title: 'The only wet bench', setup: 'A broken tap leaves one wet bench working. Sam can book a short turn to pour water through the model, or use that time to make the chute or arrange Friday with Noor.', art: 'decisions/sam-3', artDescription: "A capped tap leaves only one bench available for the water test.", moves: ['lab', 'scope', 'move'] },
       { title: 'A full day to dry', setup: 'The teacher puts the sealant on the workshop bench. “Today is the last day you can use this and get it wet on Saturday.” Noor is collecting her boards after class.', art: 'decisions/sam-4', artDescription: "An unopened tube of sealant sits by the wheel, with display boards in the doorway.", moves: ['meet', 'bench', 'scope', 'brief'] },
@@ -104,13 +107,14 @@ const WEEK_STORIES = {
   },
   mika: {
     name: 'Mika', partner: 'Jay', project: 'Puzzle for lunch', artifact: 'puzzle',
+    goal: 'Share your puzzle on Saturday', fullProject: 'Whole puzzle',
     starter: 'First clue', extension: 'Hidden ending',
     faultClue: 'A new solver can get stuck with two answers that both seem right.',
     promise: { day: 4, alternate: 3, task: 'Try the puzzle together with Jay',
       together: 'Jay tries two places before finding the opening piece. Mika sees why the wording is confusing and tightens the clue.',
       spoiled: 'Jay comes as promised and goes straight to the right hiding place. Jay remembers the answer Mika gave away, so this run can’t tell Mika if a new solver would find it.' },
     scenes: [
-      { title: 'A clue with a secret', setup: 'Mika and Jay have promised to try the puzzle together on Friday. Mika could stay up making a hidden ending, or bring the first clue to the library group before class tomorrow.', art: 'decisions/mika-1', artDescription: "A plain clue card and closed envelopes sit beside a backpack." },
+      { title: 'A clue with a secret', setup: 'Mika has one clue ready and has promised to try the puzzle with Jay on Friday. Tonight she can stay up making a hidden ending, or stop now and take the first clue to the library group before class.', art: 'decisions/mika-1', artDescription: "A plain clue card and closed envelopes sit beside a backpack." },
       { title: 'The first guess', setup: 'The library group can try the first clue before anyone hears the answer. Jay could also help Mika write an instruction card, but she’d need to know where the piece is hidden.', late: 'Mika missed the library group after a late night making the ending. Jay can help write an instruction card this afternoon if Mika tells her where the piece is hidden.', art: 'decisions/mika-2', artDescription: "A closed clue envelope and a blank instruction card on a library table.", moves: ['early', 'explain', 'scope'] },
       { title: 'A shorter lunch', setup: 'An assembly leaves time for just one plan at lunch. Mika can catch Jay to agree on a Thursday slot or give the puzzle to a new solver.', art: 'decisions/mika-3', artDescription: "A lunch tray and clue envelope wait outside an assembly room.", moves: ['move', 'lab', 'scope'] },
       { title: 'A spare table', setup: 'Mika can put her name down to run a whole puzzle by herself. A classmate is also free for a test, and this could be Mika’s last chance to change a clue.', art: 'decisions/mika-4', artDescription: "A spare puzzle table sits near a blank signup clipboard.", moves: ['meet', 'bench', 'reserve', 'trim', 'explain', 'brief'] },
@@ -140,12 +144,13 @@ const WEEK_STORIES = {
   },
   noor: {
     name: 'Noor', partner: 'Ari', project: 'Fold-out mini-comic', artifact: 'comic',
+    goal: 'Share your comic on Saturday', fullProject: 'Whole comic',
     starter: 'Short fold', extension: 'Surprise fold', checkStarterFirst: true, stopChecksStarter: true,
     faultClue: 'Readers see the final panel too early when the last flap opens the wrong way.',
     promise: { day: 3, alternate: 4, task: 'Meet Ari to read the comic',
       together: 'Ari picks up the comic without instructions and starts from the wrong edge. Noor marks the opening. Ari tries again and reads the short story all the way through.' },
     scenes: [
-      { title: 'The flap at the end', setup: 'Noor and Ari plan to read her comic together on Thursday. Tonight, Noor could add a surprise fold or read the short version with her cousin, who’s leaving early in the morning.', art: 'decisions/noor-1', artDescription: "A short closed comic and a piece of paper creased for another fold." },
+      { title: 'The flap at the end', setup: 'Noor has made a short fold-out comic. She and Ari plan to read it together on Thursday. Tonight she could add a surprise flap or watch her cousin try the short version. Her cousin is leaving early tomorrow.', art: 'decisions/noor-1', artDescription: "A short closed comic and a piece of paper creased for another fold." },
       { title: 'Hand it over closed', setup: 'Noor’s cousin found the right edge after Noor marked it. The surprise fold is still on paper. After class, Ari could talk about moving their reading to Friday.', late: 'Noor stayed up adding the extra flap after her cousin left. She still hasn’t watched anyone open the comic. Ari can talk about moving their reading to Friday.', art: 'decisions/noor-2', artDescription: "Blank accordion folds sit between two chairs, with both outer edges visible.", moves: ['scope', 'move'] },
       { title: 'The art room is busy', setup: 'The windy weather has moved the outdoor club into the art room. Noor can find a reader, work on a fold or the cover, or catch Ari to talk about Friday.', art: 'decisions/noor-3', artDescription: "An empty corner of the crowded art room holds a folded comic.", moves: ['lab', 'move', 'scope', 'brief'] },
       { title: 'Read or refold?', setup: 'Ari can read the comic at lunch. Noor could use that time to try one change to the fold, or sign up to run a table of her own.', art: 'decisions/noor-4', artDescription: "A folded comic, heavy paper, and a signup clipboard near the lunch table.", moves: ['meet', 'bench', 'reserve', 'scope', 'brief'] },

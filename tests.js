@@ -25,6 +25,9 @@ function day(state, choice) {
 
 const play = (moves, id) => moves.reduce(day, start(id));
 const jay = start();
+assert.deepEqual(Array.from(Game.cast, person => person.id), ['jay', 'ari', 'sam', 'mika', 'noor']);
+assert.equal(Game.isUnlocked('jay', 0), true);
+assert.equal(Game.isUnlocked('ari', 0), false);
 assert.equal(Game.start('unknown'), null);
 assert.equal(Game.step(jay, 'next'), null);
 assert.equal(Game.restore({ version: 5, character: 'jay', moves: [] }), null);
@@ -60,6 +63,7 @@ const contacted = step(lastChance, 'next');
 assert.equal(contacted.phase, 'summary');
 assert.equal(contacted.day, Game.showcaseDay - 1);
 assert.equal(contacted.promise, 'missed');
+assert.equal(Game.unlockAfter(0, contacted), 0);
 assert.match(Game.view(contacted).promise.detail, /spoke afterward/);
 assert.ok(choices(day(agreed, 'fix')).includes('meet'));
 
@@ -106,10 +110,33 @@ assert.ok(choices(noorUnchecked).includes('check'));
 assert.ok(!choices(noorUnchecked).includes('test'));
 assert.equal(play(['stop', 'build', 'test', 'meet', 'fix', 'full'], 'noor').showcase.kind, 'full-demo');
 
+let cleared = 0;
+const wins = [
+  play(['stop', 'check', 'build', 'meet', 'test', 'starter']),
+  play(['late', 'polish', 'test', 'fix', 'meet', 'full'], 'ari'),
+  samGood,
+  play(['late', 'explain', 'test', 'fix', 'meet', 'full'], 'mika'),
+  play(['stop', 'build', 'test', 'meet', 'fix', 'full'], 'noor')
+];
+assert.equal(Game.restoreProgress(undefined, [wins[1], wins[3]]), 0);
+assert.equal(Game.restoreProgress(undefined, [wins[0], wins[2]]), 1);
+assert.equal(Game.restoreProgress(undefined, wins), 5);
+assert.equal(Game.restoreProgress(3, [contacted]), 3);
+assert.equal(Game.unlockAfter(0, wins[1]), 0);
+for (const won of wins) {
+  assert.equal(Game.isUnlocked(won.person.id, cleared), true);
+  assert.equal(Game.unlockAfter(cleared, won), cleared + 1);
+  cleared++;
+  assert.equal(Game.unlockAfter(cleared, won), cleared);
+}
+const artNames = Game.cast.flatMap(person => Array.from(person.scenes, scene => scene.art));
+assert.equal(new Set(artNames).size, Game.cast.length * Game.days.length);
+
 let paths = 0;
 let finished = 0;
 for (const person of Game.cast) {
   assert.equal(person.scenes.length, Game.days.length);
+  for (const scene of person.scenes) assert.ok(scene.artDescription.trim());
   assert.notEqual(person.promise.day, person.promise.alternate);
   assert.ok(person.promise.alternate < Game.showcaseDay);
   assert.ok(person.promise.day < Game.showcaseDay);

@@ -3,16 +3,15 @@ const dialog = document.querySelector('#dialog');
 const dialogContent = document.querySelector('#dialog-content');
 const soundButton = document.querySelector('[data-action="audio"]');
 const readButton = document.querySelector('#read');
-const saveKey = 'balance-v6';
+const saveKey = 'balance-v7';
 const speech = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window ? window.speechSynthesis : null;
 const escapeText = value => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[character]);
 
 let storageAvailable = true;
-const saved = load(saveKey);
-let run = WeekGame.restore(saved?.current);
-let screen = run ? 'week' : 'home';
+const saved = load(saveKey) ?? load('balance-v6');
+const restored = WeekGame.restore(saved?.current);
 let sound = (saved?.sound ?? load('balance-v5')?.sound ?? load('balance-v4')?.sound) === true;
 let clip;
 const prior = new Map();
@@ -20,6 +19,9 @@ for (const person of WeekGame.cast) {
   const previous = WeekGame.restore(saved?.prior?.[person.id]);
   if (previous?.phase === 'summary' && previous.person === person) prior.set(person.id, previous);
 }
+let clearedCount = WeekGame.restoreProgress(saved?.clearedCount, [restored, ...prior.values()]);
+let run = restored && WeekGame.isUnlocked(restored.person.id, clearedCount) ? restored : null;
+let screen = run ? 'week' : 'home';
 readButton.hidden = !speech;
 
 function load(key) {
@@ -39,7 +41,7 @@ function load(key) {
 function save() {
   try {
     localStorage.setItem(saveKey, JSON.stringify({
-      current: run ? WeekGame.snapshot(run) : null, sound,
+      current: run ? WeekGame.snapshot(run) : null, sound, clearedCount,
       prior: Object.fromEntries([...prior].map(([id, previous]) => [id, WeekGame.snapshot(previous)]))
     }));
     storageAvailable = true;
@@ -60,8 +62,8 @@ function button(label, action, style = 'secondary') {
   return `<button type="button" class="${style}" data-action="${action}">${escapeText(label)}</button>`;
 }
 
-function art(name, className = '', eager = false) {
-  return `<img class="${className}" src="assets/art/${name}.webp" alt="" decoding="async"${eager ? ' fetchpriority="high"' : ' loading="lazy"'}>`;
+function art(name, className = '', eager = false, description = '') {
+  return `<img class="${className}" src="assets/art/${name}.webp" alt="${escapeText(description)}" decoding="async"${eager ? ' fetchpriority="high"' : ' loading="lazy"'}>`;
 }
 
 function showDialog(title, body) {
@@ -101,18 +103,27 @@ function help() {
 
 function home() {
   const continuation = run ? button(run.showcase ? 'See your last result' : 'Continue your week', 'resume', 'primary') : '';
+  const next = WeekGame.cast[clearedCount];
+  const start = next ? button(`Play ${next.name}’s week`, `start:${next.id}`, run ? 'secondary' : 'primary') :
+    `<a class="${run ? 'secondary' : 'primary'}" href="#cast-title">Choose a character</a>`;
   return `<section class="home-hero readable">
     ${art('cover', 'home-image', true)}
     <div class="home-copy"><h1 tabindex="-1">Make it to<br><em>Saturday.</em></h1>
       <p>Get a working project and a plan to run it by Friday. Miss the deadline and someone else gets your table.</p>
-      <div class="actions">${continuation}${button('Play Jay’s week', 'start:jay', run ? 'secondary' : 'primary')}</div>
+      <div class="actions">${continuation}${start}</div>
     </div>
   </section>
   <section class="choose-cast" aria-labelledby="cast-title">
     <h2 id="cast-title">Choose a character</h2>
-    <div class="cast-grid">${WeekGame.cast.map(person => `<button type="button" class="cast-card" data-action="start:${person.id}">
-      ${art(person.id)}<span><strong>${person.name}</strong><small>${escapeText(person.project)}</small></span><i aria-hidden="true">↗</i>
-    </button>`).join('')}</div>
+    <p class="cast-instructions">Start with Jay. Win each week to unlock the next character.</p>
+    <ol class="cast-grid">${WeekGame.cast.map((person, index) => {
+      const locked = !WeekGame.isUnlocked(person.id, clearedCount);
+      const status = locked ? `Win with ${WeekGame.cast[index - 1].name} to unlock` : index < clearedCount ? 'Week won' : 'Ready to play';
+      return `<li><button type="button" class="cast-card" data-action="start:${person.id}"${locked ? ' disabled' : ''}>
+        ${art(person.id)}<span><strong>${person.name}</strong><small>${escapeText(person.project)}</small><small class="cast-status">${escapeText(status)}</small></span>
+        <i aria-hidden="true">${locked ? '🔒' : '↗'}</i>
+      </button></li>`;
+    }).join('')}</ol>
   </section>`;
 }
 
@@ -189,7 +200,7 @@ function weekView() {
   <div class="week-layout">
     <section class="week-scene readable" aria-labelledby="scene-title">
       <header class="scene-intro">
-        ${art(view.scene.art, 'scene-picture', true)}
+        ${art(view.scene.art, 'scene-picture', true, view.scene.artDescription)}
         <div class="scene-heading"><p class="scene-day">${WeekGame.days[run.day]} <span>·</span> ${escapeText(run.person.name)}</p>
           <h1 id="scene-title" tabindex="-1">${escapeText(view.scene.title)}</h1></div>
         <div class="scene-words"><p>${escapeText(view.setup)}</p>
@@ -212,12 +223,19 @@ const endingScenes = {
   'lost-slot': 'Friday deadline'
 };
 
+function nextCharacterAction(won) {
+  const next = WeekGame.cast[clearedCount];
+  return won && next && WeekGame.cast[clearedCount - 1]?.id === run.person.id ?
+    button(`Play ${next.name}’s week →`, `start:${next.id}`, 'primary') : '';
+}
+
 function endingView() {
   const { showcase, promise } = WeekGame.view(run);
   const { kind, won } = showcase;
   const lostTable = kind === 'lost-slot';
+  const nextCharacter = nextCharacterAction(won);
   const replay = button(won ? 'Play this week again' : 'Try this week again', `start:${run.person.id}`, won ? 'secondary' : 'primary');
-  const readRecap = button('See what led here', 'move:next', won ? 'primary' : 'secondary');
+  const readRecap = button('See what led here', 'move:next', won && !nextCharacter ? 'primary' : 'secondary');
   return `<section class="ending-screen readable ${kind}" aria-labelledby="ending-title">
     <div class="ending-copy">
       <p class="ending-status"><strong>${won ? 'Week won' : 'Week lost'}</strong><span aria-hidden="true">·</span>
@@ -229,7 +247,7 @@ function endingView() {
       ${art(lostTable ? 'empty-table' : run.person.artifact, '', true)}
     </div>
     <div class="ending-promise"><h2>${escapeText(promise.label)}</h2><p>${escapeText(promise.detail)}</p></div>
-    <div class="ending-actions">${won ? readRecap + replay : replay + readRecap}</div>
+    <div class="ending-actions">${won ? nextCharacter + readRecap + replay : replay + readRecap}</div>
   </section>`;
 }
 
@@ -260,6 +278,7 @@ function recap() {
   const earlier = prior.get(person.id);
   const previous = earlier && WeekGame.view(earlier);
   const highlights = recapPoints();
+  const nextCharacter = nextCharacterAction(view.showcase.won);
   return `<section class="recap-card readable${view.showcase.won ? '' : ' week-lost'}">
     <div class="recap-main"><div class="recap-copy"><p class="scene-day">Sunday <span>·</span> ${escapeText(person.name)}</p>
       <h1 tabindex="-1">${view.showcase.won ? 'Week won' : 'Week lost'}</h1>
@@ -267,7 +286,7 @@ function recap() {
     ${outcomes(view)}
     ${previous ? `<p class="previous-result">Last try · ${escapeText(previous.showcase.label)} · ${escapeText(previous.promise.label)}</p>` : ''}
     ${highlights.length ? `<div class="recap-turns"><h2>What shaped Saturday</h2>${turnList(highlights)}</div>` : ''}
-    <div class="actions">${button('Replay this week', `start:${person.id}`, 'primary')}${button('Choose a character', 'cast')}</div>
+    <div class="actions">${nextCharacter}${button('Replay this week', `start:${person.id}`, nextCharacter ? 'secondary' : 'primary')}${button('Choose a character', 'cast')}</div>
   </section>
   <section class="review-panel" aria-label="Review the week">
     <details class="week-detail"><summary>Read the decision journal</summary>${turnList(run.turns)}</details>
@@ -295,6 +314,7 @@ function render(focus = '') {
 }
 
 function startWeek(id) {
+  if (!WeekGame.isUnlocked(id, clearedCount)) return;
   const next = WeekGame.start(id);
   if (!next || (run && !run.showcase && !window.confirm('Start another week and replace this unfinished run?'))) return;
   if (run?.showcase) prior.set(run.person.id, run.phase === 'summary' ? run : WeekGame.step(run, 'next'));
@@ -311,6 +331,7 @@ function move(choice) {
   if (!next) return;
   speech?.cancel();
   run = next;
+  clearedCount = WeekGame.unlockAfter(clearedCount, run);
   save();
   render(choice === 'next' || run.showcase ? 'page' : 'result');
   if (choice === 'next') {

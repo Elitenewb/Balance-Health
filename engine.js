@@ -23,6 +23,25 @@ const WeekGame = (() => {
     } : null;
   }
 
+  function wonWeek(state) {
+    return state?.showcase?.kind === 'starter-demo' || state?.showcase?.kind === 'full-demo';
+  }
+
+  function unlockAfter(clearedCount, state) {
+    return wonWeek(state) && cast[clearedCount]?.id === state.person.id ? clearedCount + 1 : clearedCount;
+  }
+
+  function restoreProgress(savedCount, priorRuns) {
+    if (Number.isInteger(savedCount) && savedCount >= 0 && savedCount <= cast.length) return savedCount;
+    const winners = new Set(priorRuns.filter(wonWeek).map(run => run.person.id));
+    const firstUncleared = cast.findIndex(person => !winners.has(person.id));
+    return firstUncleared < 0 ? cast.length : firstUncleared;
+  }
+
+  function isUnlocked(id, clearedCount) {
+    return cast.slice(0, clearedCount + 1).some(person => person.id === id);
+  }
+
   function waiting(state) {
     return state.promise === 'pending' && state.appointment === state.day;
   }
@@ -241,11 +260,11 @@ const WeekGame = (() => {
     } else if (state.extension === 'fault' && choices.some(option => option.id === 'fix')) {
       context = person.faultClue;
     }
-    const won = state.showcase?.kind === 'starter-demo' || state.showcase?.kind === 'full-demo';
+    const won = wonWeek(state);
     return { scene, setup, context, choices, result: phase === 'result' ? state.turns.at(-1) : null,
       admission: admission(state), promise: promiseResult(state),
       showcase: state.showcase && { ...state.showcase, won, label: showcaseLabels[state.showcase.kind] } };
   }
 
-  return { cast, days, showcaseDay, start, options, step, snapshot, restore, view };
+  return { cast, days, showcaseDay, start, options, step, snapshot, restore, view, unlockAfter, restoreProgress, isUnlocked };
 })();

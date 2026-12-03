@@ -3,17 +3,17 @@ const dialog = document.querySelector('#dialog');
 const dialogContent = document.querySelector('#dialog-content');
 const soundButton = document.querySelector('[data-action="audio"]');
 const readButton = document.querySelector('#read');
-const saveKey = 'balance-v4';
+const saveKey = 'balance-v5';
 const speech = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window ? window.speechSynthesis : null;
 const escapeText = value => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[character]);
 
 let storageAvailable = true;
-const saved = load();
+const saved = load(saveKey);
 let run = WeekGame.restore(saved?.current);
 let screen = run ? 'week' : 'home';
-let sound = saved?.sound === true;
+let sound = (saved?.sound ?? load('balance-v4')?.sound) === true;
 let clip;
 const prior = new Map();
 for (const person of WeekGame.cast) {
@@ -22,10 +22,10 @@ for (const person of WeekGame.cast) {
 }
 readButton.hidden = !speech;
 
-function load() {
+function load(key) {
   let raw;
   try {
-    raw = localStorage.getItem(saveKey);
+    raw = localStorage.getItem(key);
   } catch {
     storageAvailable = false;
   }
@@ -91,9 +91,9 @@ function readAloud() {
 function help() {
   showDialog('Help & support', `<div class="help-copy">
     <h3>How to play</h3>
-    <p>Make one choice each day. On Saturday, demo all ${WeekGame.fullSize} pieces or test ${WeekGame.testSize} pieces with a booked partner. Check the project board to see what’s still needed.</p>
+    <p>Read what’s happening and choose one thing to do. Look for when people or places are free. Tests show what works, and you can bring the smaller version if it’s ready. Saturday shows how the project and your promise turned out.</p>
     <h3>Talk to a trusted adult</h3>
-    <p>A teacher, school counsellor, nurse, caregiver or another trusted adult can listen and help. You can ask privately, and you can try another trusted adult if you still need help.</p>
+    <p>A teacher, school counsellor, nurse, caregiver or another trusted adult can listen and help. You can ask privately and try another trusted adult if you still need help.</p>
     <p>Meals, water, rest, toilets and medical care are always available in the story.</p>
     ${run && run.phase !== 'summary' && screen === 'week' ? `<details><summary>Ask in the story</summary><p>A trusted adult listens to ${escapeText(run.person.name)} and helps think through the next step. You can still make today’s choice.</p></details>` : ''}
   </div>`);
@@ -104,7 +104,7 @@ function home() {
   return `<section class="home-hero readable">
     ${art('cover', 'home-image', true)}
     <div class="home-copy"><h1 tabindex="-1">Make it to<br><em>Saturday.</em></h1>
-      <p>Make one choice a day. See what’s ready when people show up to try your project.</p>
+      <p>Your project goes on show this weekend. You made a promise, too. What will you do when the plans collide?</p>
       <div class="actions">${continuation}${button('Play Jay’s week', 'start:jay', run ? 'secondary' : 'primary')}</div>
     </div>
   </section>
@@ -123,112 +123,77 @@ function dayRail() {
     </li>`).join('')}</ol>`;
 }
 
-function effects(items) {
-  return items.length ? `<ul class="week-effects">${items.map(item =>
-    `<li class="effect-${item.tone}">${escapeText(item.text)}</li>`).join('')}</ul>` : '';
-}
-
-function projectArt(person, count, revealedFrom = count) {
-  return `<div class="piece-picture" aria-hidden="true" style="--project-image: url('assets/art/${person.artifact}.webp')">
-    ${person.pieces.map((_, index) => `<span class="picture-piece${index < count ? ' built' : ''}${index >= revealedFrom && index < count ? ' just-built' : ''}"></span>`).join('')}
-  </div>`;
-}
-
-const morePieces = count => `${count} more ${count === 1 ? 'piece' : 'pieces'}`;
-
-function routeText(ready) {
-  const { person, pieces, partner } = run;
-  const fullGap = WeekGame.fullSize - pieces;
-  const pairGap = Math.max(0, WeekGame.testSize - pieces);
-  const needsPartner = partner !== WeekGame.partner.booked;
-  const full = ready.full ? 'Ready' : morePieces(fullGap);
-  const pair = ready.pair ? 'Ready' : [pairGap && morePieces(pairGap), needsPartner && `book ${person.partner}`].filter(Boolean).join(' + ');
-  const partnerText = partner === WeekGame.partner.booked ? `Booked with ${person.partner}` :
-    partner === WeekGame.partner.offered ? `${person.partner} offered to test` : '';
-  return { full, pair, partnerText, fullGap, pairGap, needsPartner };
-}
-
 function projectBoard(view) {
-  const { person, pieces } = run;
-  const { full, pair, partnerText } = routeText(view.routes);
-  const result = view.result;
+  const { person, checked, extension } = run;
+  const projectStates = {
+    absent: 'On paper', rough: 'Built · still to test', fault: 'Problem found', setting: 'Seal still drying', ready: 'Checked', deferred: 'Set aside'
+  };
+  if (person.setting) projectStates.ready = run.day < WeekGame.showcaseDay ? 'Sealed for Saturday' : 'Seal set';
+  const extensionTone = extension === 'ready' ? 'ready' : extension === 'fault' || extension === 'setting' ? 'caution' : '';
   return `<aside id="project-board" class="project-board" aria-labelledby="project-title">
-    <div class="board-head">${art(person.id)}<div><p>${escapeText(person.name)}’s project</p><h2 id="project-title" tabindex="-1">${escapeText(person.project)}</h2></div></div>
-    ${projectArt(person, pieces, result?.from ?? pieces)}
-    <div class="board-count"><span>Ready to try</span><strong>${pieces} / ${WeekGame.fullSize} pieces</strong></div>
-    <ol class="piece-list">${person.pieces.map((piece, index) => `<li class="${index < pieces ? 'built' : ''}">
-      <span class="piece-dot" aria-hidden="true">${index < pieces ? '✓' : ''}</span>${escapeText(piece)}<span class="visually-hidden">${index < pieces ? ', built' : ', still to build'}</span>
-    </li>`).join('')}</ol>
-    <section class="board-goal" aria-labelledby="board-goal-title"><h3 id="board-goal-title">Saturday goals</h3>
-      <dl><div><dt>Full demo</dt><dd class="${view.routes.full ? 'ready' : ''}">${escapeText(full)}</dd></div>
-        <div><dt>Partner test</dt><dd class="${view.routes.pair ? 'ready' : ''}">${escapeText(pair)}</dd></div></dl>
-      ${partnerText ? `<p class="booking">${escapeText(partnerText)}</p>` : ''}
+    <div class="board-head">${art(person.id)}<div><p>${escapeText(person.name)}’s week</p><h2 id="project-title" tabindex="-1">Your plans</h2></div></div>
+    ${run.day < WeekGame.showcaseDay ? art(person.artifact, 'board-art') : ''}
+    <section class="board-goal" aria-labelledby="board-goal-title">
+      <h3 id="board-goal-title">${escapeText(person.project)}</h3>
+      <dl><div><dt>${escapeText(person.starter)}</dt><dd class="${checked ? 'ready' : ''}">${checked ? 'Checked' : 'Still to test'}</dd></div>
+        <div><dt>${escapeText(person.extension)}</dt><dd class="${extensionTone}">${projectStates[extension]}</dd></div></dl>
+    </section>
+    <section class="board-promise" aria-label="Promise">
+      <h3>${escapeText(view.promise.label)}</h3><p>${escapeText(view.promise.detail)}</p>
     </section>
   </aside>`;
 }
 
-function endingClass(id) {
-  return { full: 'full-demo', pair: 'partner-test' }[id] ?? 'missed-goal';
+function outcomeCard(heading, label, detail, tone) {
+  return `<div class="outcome ${tone}"><h3>${heading}</h3><strong>${escapeText(label)}</strong><p>${escapeText(detail)}</p></div>`;
 }
 
-function showcaseVisual(ending) {
-  const { person, pieces } = run;
-  if (ending === 'skip' || ending === 'idea') return '';
-  return `<div class="showcase-visual ${endingClass(ending)}">${projectArt(person, pieces)}</div>`;
+function outcomes(view) {
+  return `<div class="outcomes">
+    ${outcomeCard('Saturday showcase', view.showcase.label, view.showcase.text, view.showcase.kind)}
+    ${outcomeCard('Promise', view.promise.label, view.promise.detail, run.promise === 'missed' ? 'missed-promise' : 'kept-promise')}
+  </div>`;
 }
 
-function gapNotice(ready) {
-  const { fullGap, pairGap, needsPartner } = routeText(ready);
-  const pairNeeds = [pairGap && morePieces(pairGap), needsPartner && `a booking with ${run.person.partner}`].filter(Boolean).join(' and ');
-  const needs = [!ready.full && `full demo needed ${morePieces(fullGap)}`, !ready.pair && `partner test needed ${pairNeeds}`].filter(Boolean);
-  if (!needs.length) return '';
-  const text = `The ${needs.join('. The ')}.`;
-  return `<p class="showcase-gap">${escapeText(text)}</p>`;
+function showcaseArt(view) {
+  return `<div class="showcase-art ${view.showcase.kind}">${art(run.person.artifact, '', true)}</div>`;
 }
 
 function resultView(view) {
   const { result } = view;
-  const day = run.day;
-  const pieces = run.person.pieces.slice(result.from, result.to);
-  const next = day === WeekGame.days.length - 1 ? 'See your week' : `Start ${WeekGame.days[day + 1]}`;
-  return `<section class="week-result${result.ending ? ` showcase-result ${endingClass(result.ending)}` : ''}" aria-labelledby="result-title">
-    <div class="result-copy">
-      ${result.ending ? `<p class="chosen-action">${escapeText(result.label)}</p>` : ''}
-      <h2 id="result-title" tabindex="-1">${escapeText(result.ending ? view.ending : result.label)}</h2>
-      <p>${escapeText(result.detail)}</p>
-      ${effects(result.ending ? [] : result.effects)}
-      ${pieces.length ? `<p class="piece-reveal"><span>Built</span> ${escapeText(pieces.join(' · '))}</p>` : ''}
-    </div>
-    ${result.ending ? showcaseVisual(result.ending) : ''}
+  const finished = run.day === WeekGame.showcaseDay;
+  const next = finished ? 'See your week' : `Start ${WeekGame.days[run.day + 1]}`;
+  return `<section class="week-result${finished ? ' showcase-result' : ''}" aria-labelledby="result-title">
+    <h2 id="result-title" tabindex="-1">${escapeText(finished ? 'At the open table' : result.label)}</h2>
+    ${finished ? `${showcaseArt(view)}${outcomes(view)}` : `<p class="result-story">${escapeText(result.text)}</p>
+      ${result.consequence ? `<p class="consequence">${escapeText(result.consequence)}</p>` : ''}`}
   </section>
   <div class="next-row">${button(`${next} →`, 'move:next', 'primary')}</div>`;
 }
 
 function choicesView(view) {
-  return `${run.day === WeekGame.showcaseDay ? gapNotice(view.routes) : ''}
-    <div class="week-options" aria-label="Today’s choices">${view.choices.map(option => `<button type="button" class="week-choice" data-action="move:${option.id}">
-      <span class="choice-content"><strong>${escapeText(option.label)}</strong>${option.effects.length ? `<span class="choice-effects">${option.effects.map(effect =>
-        `<span class="effect-${effect.tone}">${escapeText(effect.text)}</span>`).join('')}</span>` : ''}</span>
-      <i aria-hidden="true">→</i>
-    </button>`).join('')}</div>`;
+  return `<div class="week-options" aria-label="Today’s choices">${view.choices.map(option => `<button type="button" class="week-choice" data-action="move:${option.id}">
+    <span class="choice-content"><strong>${escapeText(option.label)}</strong>${option.stake ? `<small>${escapeText(option.stake)}</small>` : ''}</span>
+    <i aria-hidden="true">→</i>
+  </button>`).join('')}</div>`;
 }
 
 function weekView() {
   const view = WeekGame.view(run);
-  const setup = run.day === 6 ? `${view.ending}. ${view.setup}` : view.setup;
-  const sceneArt = run.day === WeekGame.showcaseDay ? run.person.artifact : view.theme;
+  const showingProject = run.day === WeekGame.showcaseDay && view.result;
   return `${dayRail()}
   <div class="week-layout">
     <section class="week-scene readable" aria-labelledby="scene-title">
-      <header class="scene-intro">
-        ${art(sceneArt, 'scene-picture', true)}
-        <div class="scene-words"><p class="scene-day">${WeekGame.days[run.day]} <span>·</span> ${escapeText(run.person.name)}</p>
-          <h1 id="scene-title" tabindex="-1">${escapeText(view.title)}</h1><p>${escapeText(setup)}</p></div>
+      <header class="scene-intro${showingProject ? ' without-picture' : ''}">
+        ${showingProject ? '' : art(view.scene.art, 'scene-picture', true)}
+        <div class="scene-heading"><p class="scene-day">${WeekGame.days[run.day]} <span>·</span> ${escapeText(run.person.name)}</p>
+          <h1 id="scene-title" tabindex="-1">${escapeText(view.scene.title)}</h1></div>
+        <div class="scene-words"><p>${escapeText(view.setup)}</p>
+          ${view.context ? `<p class="scene-context">${escapeText(view.context)}</p>` : ''}</div>
       </header>
       <div class="scene-actions">
-        <button type="button" class="jump-to-project" data-action="project">Saturday goals · ${run.pieces}/${WeekGame.fullSize} pieces <span aria-hidden="true">↓</span></button>
-        ${view.carryover ? `<p class="carry-note effect-${view.carryover.tone}"><strong>${escapeText(view.carryover.label)}</strong> ${escapeText(view.carryover.detail)}</p>` : ''}
         ${view.result ? resultView(view) : choicesView(view)}
+        <button type="button" class="jump-to-project" data-action="project">See your project and promise <span aria-hidden="true">↓</span></button>
       </div>
     </section>
     ${projectBoard(view)}
@@ -237,52 +202,46 @@ function weekView() {
 
 function recapPoints() {
   const weekdays = run.turns.slice(0, WeekGame.showcaseDay);
-  const late = weekdays.find(turn => turn.tiredToday);
-  const threshold = run.ending === 'pair' ? WeekGame.testSize : WeekGame.fullSize;
-  const made = weekdays.find(turn => turn.from < threshold && turn.to >= threshold) ??
-    weekdays.filter(turn => turn.added).at(-1);
-  const booked = weekdays.filter(turn => turn.partnerBefore !== WeekGame.partner.booked &&
-    turn.commitment === WeekGame.partner.booked).at(-1);
-  const builder = made && { ...made, explanation: `You went from ${made.from} to ${made.to} pieces.` };
-  const test = booked && { ...booked, explanation: `${run.person.partner} agreed to a Saturday slot.` };
-  const sleep = late && { ...late, label: late.reason,
-    explanation: `On ${WeekGame.days[late.day]}, being tired meant one fewer piece fit.` };
-  if (run.ending === 'pair') return [sleep ?? (made !== booked ? builder : null), test].filter(Boolean);
-  return [sleep, builder ?? test].filter(Boolean);
+  const check = weekdays.find(turn => turn.changes.includes('checked'));
+  const fix = weekdays.find(turn => turn.changes.includes('fixed'));
+  const fault = weekdays.find(turn => turn.changes.includes('setting')) ?? weekdays.find(turn => turn.changes.includes('fault'));
+  const built = weekdays.find(turn => turn.changes.includes('built'));
+  const keptOrMissed = weekdays.find(turn => turn.changes.includes('missed') || turn.changes.includes('kept'));
+  const moved = weekdays.find(turn => turn.changes.includes('moved'));
+  const apology = weekdays.find(turn => turn.changes.includes('apology'));
+  const shown = run.turns.at(-1).id;
+  const project = shown === 'full' ? fix ?? fault ?? built : check ?? fault ?? built;
+  return [...new Set([project, moved, keptOrMissed, apology].filter(Boolean))].sort((left, right) => left.day - right.day);
 }
 
-function journal() {
-  return `<details class="week-detail"><summary>Read the decision journal</summary><ol class="journal-list">${run.turns.map(turn => {
-    const scene = run.person.scenes[turn.day];
-    return `<li><p class="scene-day">${WeekGame.days[turn.day]} · ${escapeText(scene.title)}</p><strong>${escapeText(turn.label)}</strong>
-      <p>${escapeText(turn.detail)}</p>${turn.tiredToday ? `<p>From yesterday · ${escapeText(turn.reason)} meant one fewer piece fit.</p>` : ''}${effects(turn.effects)}</li>`;
-  }).join('')}</ol></details>`;
+function turnList(turns) {
+  return `<ol class="journal-list">${turns.map(turn => `<li>
+    <p class="scene-day">${WeekGame.days[turn.day]}</p><strong>${escapeText(turn.label)}</strong>
+    <p>${escapeText(turn.text)}</p>${turn.consequence ? `<p class="consequence">${escapeText(turn.consequence)}</p>` : ''}
+  </li>`).join('')}</ol>`;
 }
 
 function recap() {
   const view = WeekGame.view(run);
-  const { person, pieces, ending } = run;
+  const { person } = run;
   const earlier = prior.get(person.id);
-  const won = ending === 'full' || ending === 'pair';
+  const previous = earlier && WeekGame.view(earlier);
   const highlights = recapPoints();
-  return `<section class="recap-card readable ${endingClass(ending)}">
-    <div class="recap-main"><div class="recap-copy"><p class="scene-day">Saturday result <span>·</span> ${escapeText(person.name)}</p>
-      <h1 tabindex="-1">${escapeText(view.ending)}</h1><p>${escapeText(view.showcase.detail)}</p>
-      <p class="recap-count">${pieces} / ${WeekGame.fullSize} pieces at the deadline</p>
-      ${won ? '' : gapNotice(view.routes)}
-      ${earlier ? `<p class="previous-result">Last try · ${escapeText(WeekGame.view(earlier).ending)} · ${earlier.pieces}/${WeekGame.fullSize} pieces</p>` : ''}
-      </div>${projectArt(person, pieces)}</div>
-    ${highlights.length ? `<div class="recap-turns"><h2>What shaped Saturday</h2><ol>${highlights.map(point =>
-      `<li><strong>${escapeText(point.label)}</strong><p>${escapeText(point.explanation)}</p></li>`).join('')}</ol></div>` : ''}
-    <div class="recap-sunday"><h2>Next for ${escapeText(person.name)}</h2><p>${escapeText(run.turns.at(-1).detail)}</p></div>
+  return `<section class="recap-card readable">
+    <div class="recap-main"><div class="recap-copy"><p class="scene-day">Sunday <span>·</span> ${escapeText(person.name)}</p>
+      <h1 tabindex="-1">How the week went</h1>
+      </div>${art(person.artifact, 'recap-art', true)}</div>
+    ${outcomes(view)}
+    ${previous ? `<p class="previous-result">Last try · ${escapeText(previous.showcase.label)} · ${escapeText(previous.promise.label)}</p>` : ''}
+    ${highlights.length ? `<div class="recap-turns"><h2>What shaped Saturday</h2>${turnList(highlights)}</div>` : ''}
     <div class="actions">${button('Replay this week', `start:${person.id}`, 'primary')}${button('Choose a character', 'cast')}</div>
   </section>
   <section class="review-panel" aria-label="Review the week">
-    ${journal()}
+    <details class="week-detail"><summary>Read the decision journal</summary>${turnList(run.turns)}</details>
     <details class="week-detail"><summary>Reflect on the week</summary><ol class="reflection-list">
-      <li>Pick a choice and trace how it affected two areas of wellbeing. What changed next?</li>
-      <li>What happened that ${escapeText(person.name)} could not control? How did the plan change?</li>
-      <li>Which choice would you change on a replay, and why?</li>
+      <li>Which two plans were hardest to keep at the same time?</li>
+      <li>What did a test reveal that you couldn’t tell by looking at the project?</li>
+      <li>What could ${escapeText(person.name)} change next time, and what would that give up?</li>
     </ol></details>
   </section>`;
 }
@@ -321,10 +280,9 @@ function move(choice) {
   run = next;
   save();
   render(choice === 'next' ? 'page' : 'result');
-  const result = run.turns.at(-1);
   if (choice === 'next') playSound(run.phase === 'summary' ? 'finish' : 'turn');
-  else if (result.ending === 'full' || result.ending === 'pair') playSound(run.person.artifact);
-  else playSound(result.added ? 'build' : 'flip');
+  else if (run.showcase?.kind.endsWith('demo')) playSound(run.person.artifact);
+  else playSound('flip');
 }
 
 document.addEventListener('click', event => {

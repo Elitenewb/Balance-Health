@@ -2,244 +2,146 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const context = vm.createContext({ assert, console });
+
 const source = ['content.js', 'engine.js'].map(file => fs.readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
+const WeekGame = vm.runInNewContext(source + '\nWeekGame');
 
-vm.runInContext(source + `
-const act = (state, command, value) => assert.equal(Engine.dispatch(state, command, value), true);
-const seeded = seed => () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
-const total = state => state.progress.reduce((sum, steps) => sum + steps, 0);
-const category = id => EVENTS.find(event => event.id === id)?.category;
-const unresolvedCopy = /\\b(they|their|them|theirs|themself|themselves)\\b|\\{\\w+\\}/i;
-assert.equal(EVENTS.length, 38);
-assert.equal(new Set(EVENTS.map(card => card.id)).size, EVENTS.length);
-for (const card of EVENTS) {
-  assert.ok(CATEGORIES[card.category] && card.title && card.situation && card.help);
-  assert.ok(card.choices.length >= 2 && card.choices.length <= 4);
-  for (const choice of card.choices) {
-    assert.ok(choice.label && choice.preview && choice.text);
-    assert.ok([0, 1, 2].includes(choice.cost));
+const start = (id = 'jay') => WeekGame.start(id);
+const choices = state => Array.from(WeekGame.view(state).choices, choice => choice.id);
+const effects = option => Array.from(option.effects, effect => effect.text);
+const clone = value => JSON.parse(JSON.stringify(value));
+
+function step(state, action) {
+  const next = WeekGame.step(state, action);
+  assert.ok(next, `${state.person.id}, day ${state.day + 1}: ${action}`);
+  assert.deepEqual(WeekGame.restore(clone(WeekGame.snapshot(next))), next);
+  return next;
+}
+
+function day(state, choice) {
+  const result = step(state, choice);
+  assert.equal(result.phase, 'result');
+  assert.equal(WeekGame.step(result, choice), null);
+  return step(result, 'next');
+}
+
+function play(state, moves) {
+  return moves.reduce(day, state);
+}
+
+const jay = start();
+assert.deepEqual(choices(jay), ['long', 'short']);
+assert.equal(WeekGame.step(jay, 'next'), null);
+assert.equal(WeekGame.start('unavailable'), null);
+assert.equal(WeekGame.restore({ version: 3, character: 'jay', moves: [] }), null);
+assert.equal(WeekGame.restore({ version: 4, character: 'jay', moves: ['next'] }), null);
+assert.equal(WeekGame.restore({ version: 4, character: 'jay', moves: Array(15).fill('next') }), null);
+assert.equal(WeekGame.restore({ version: 4, character: 'jay', moves: [['long']] }), null);
+assert.deepEqual(effects(WeekGame.options(jay)[0]), ['Mika offers to test', 'Build 1 fewer piece Tuesday']);
+
+const tired = day(jay, 'long');
+const fresh = day(jay, 'short');
+assert.equal(tired.pieces, 0);
+assert.equal(tired.partner, WeekGame.partner.offered);
+assert.equal(fresh.pieces, 1);
+assert.equal(fresh.partner, WeekGame.partner.none);
+assert.equal(WeekGame.view(tired).carryover.detail, 'Build 1 piece today instead of 2.');
+assert.equal(WeekGame.options(tired)[0].added, 1);
+assert.equal(WeekGame.options(fresh)[0].added, 2);
+assert.equal(WeekGame.options(tired)[1].added, 0);
+assert.equal(WeekGame.options(fresh)[1].added, 1);
+assert.equal(WeekGame.view(fresh).carryover, null);
+const tiredWednesday = day(tired, 'push');
+const freshWednesday = day(tired, 'pace');
+assert.equal(WeekGame.options(tiredWednesday)[0].added, 1);
+assert.equal(WeekGame.options(freshWednesday)[0].added, 2);
+assert.equal(day(tiredWednesday, 'build').tired, false);
+assert.equal(WeekGame.view(freshWednesday).carryover.label, 'Early night yesterday');
+
+const bookedThursday = day(freshWednesday, 'friend');
+assert.equal(bookedThursday.partner, WeekGame.partner.booked);
+const cancel = WeekGame.options(bookedThursday).find(option => option.id === 'build');
+assert.ok(effects(cancel).includes('Saturday booking released'));
+assert.equal(day(bookedThursday, 'build').partner, WeekGame.partner.offered);
+assert.equal(day(bookedThursday, 'friend').partner, WeekGame.partner.booked);
+
+const routes = [
+  ['short', 'push', 'build', 'build', 'build', 'full', 6],
+  ['short', 'pace', 'build', 'friend', 'friend', 'pair', 5],
+  ['short', 'pace', 'friend', 'friend', 'friend', 'draft', 3],
+  ['long', 'pace', 'build', 'build', 'build', 'full', 6],
+  ['long', 'pace', 'build', 'friend', 'build', 'pair', 5],
+  ['long', 'push', 'friend', 'friend', 'friend', 'draft', 2]
+];
+
+let weekdayPaths = 0;
+let finishedRuns = 0;
+for (const person of WeekGame.cast) {
+  assert.equal(person.scenes.length, WeekGame.days.length);
+  assert.equal(new Set(person.pieces).size, WeekGame.fullSize);
+  assert.ok(WeekGame.cast.some(friend => friend.name === person.partner && friend !== person));
+  assert.ok(fs.existsSync(path.join(__dirname, 'assets/art', `${person.artifact}.webp`)));
+  assert.ok(fs.existsSync(path.join(__dirname, 'assets/art', `${person.id}.webp`)));
+  for (const [monday, tuesday, wednesday, thursday, friday, expected, count] of routes) {
+    const saturday = play(start(person.id), [monday, tuesday, wednesday, thursday, friday]);
+    assert.equal(saturday.pieces, count);
+    assert.ok(choices(saturday).includes(expected));
+    if (expected === 'pair') assert.ok(!choices(saturday).includes('full'));
+    if (expected === 'draft') assert.deepEqual(choices(saturday), ['draft', 'skip']);
   }
-  for (const effect of [card.opening, ...card.choices, ...card.choices.map(choice => choice.tomorrow)].filter(Boolean)) {
-    assert.ok(effect.text);
-    const dimensions = effect.cues.map(cue => CUES[cue][0]);
-    assert.equal(new Set(dimensions).size, dimensions.length);
+
+  let frontier = [start(person.id)];
+  for (let index = 0; index < WeekGame.showcaseDay; index++) {
+    frontier = frontier.flatMap(state => {
+      const options = WeekGame.options(state);
+      assert.equal(options.length, 2);
+      return Array.from(options, option => {
+        assert.ok(option.label && option.detail);
+        const result = step(state, option.id);
+        const { result: entry, choices: remaining } = WeekGame.view(result);
+        assert.equal(remaining.length, 0);
+        assert.equal(entry.to - entry.from, option.added);
+        assert.equal(result.partner, option.commitment);
+        assert.ok(result.pieces >= state.pieces && result.pieces <= WeekGame.fullSize);
+        assert.deepEqual(entry.effects, option.effects);
+        return step(result, 'next');
+      });
+    });
   }
-}
-const expectedPronouns = {
-  ari: ['He', 'him', 'his'], sam: ['He', 'him', 'his'], mika: ['She', 'her', 'her'],
-  jay: ['She', 'her', 'her'], noor: ['She', 'her', 'her']
-};
-for (const person of CHARACTERS) {
-  const [subject, object, possessive] = expectedPronouns[person.id];
-  assert.equal(characterText('{He} heard a friend call {him} about {his} project.', person),
-    subject + ' heard a friend call ' + object + ' about ' + possessive + ' project.');
-  for (const event of EVENTS) {
-    const rendered = Engine.card({ person, day: 1, week: { mode: 'standard', cards: [event.id] } });
-    assert.doesNotMatch(JSON.stringify(rendered), unresolvedCopy, person.name + ' · ' + event.id);
-  }
-  assert.doesNotMatch(REFLECTION.map(question => characterText(question, person)).join(' '), unresolvedCopy);
-}
-for (const id of ['hunger', 'sweat', 'period', 'cramps', 'ill', 'privacy', 'peer']) {
-  assert.ok(EVENTS.find(card => card.id === id).choices.some(choice => choice.cost === 0));
-}
 
-const template = Engine.makeWeek('ari', 'standard', { first: true, random: seeded(11) });
-assert.equal(template.cards[0], 'invite');
-assert.equal(new Set(template.cards.map(category)).size, 7);
-assert.deepEqual(Engine.start(template).week, template);
-assert.notDeepEqual(Engine.makeWeek('ari', 'standard', { random: seeded(17) }).cards, template.cards);
-const secondCard = EVENTS.find(card => card.category === category(template.cards[1]) && !card.opening);
-if (secondCard) template.cards[1] = secondCard.id;
-const late = Engine.start(template);
-const short = Engine.start(template);
-act(late, 'decide', 0);
-act(short, 'decide', 1);
-assert.equal(late.time, 1);
-assert.equal(short.time, 2);
-assert.equal(Engine.dispatch(late, 'decide', 1), false);
-assert.equal(late.pending.length, 1);
-act(late, 'plan');
-assert.equal(Engine.dispatch(late, 'pick', 'full'), false);
-act(late, 'pick', 'prepare');
-assert.equal(late.time, 0);
-assert.equal(Engine.dispatch(late, 'pick', 'prepare'), false);
-act(late, 'support');
-assert.equal(late.time, 0);
-assert.equal(Engine.dispatch(late, 'support'), false);
-act(late, 'next');
-let delay = late.log.find(entry => entry.kind === 'delayed');
-assert.deepEqual(delay.cues, ['tired', 'distracted']);
-assert.ok(delay.chain.includes('Less sleep · Physical'));
-assert.equal(late.log[delay.cause - 1].kind, 'decision');
-assert.deepEqual(Engine.restore(Engine.snapshot(late)), late);
-act(short, 'plan');
-act(short, 'pick', 'prepare');
-act(short, 'next');
-act(short, 'pass');
-act(short, 'plan');
-act(late, 'pass');
-act(late, 'plan');
-assert.equal(Engine.plans(short).find(plan => plan.id === 'full').cost, 1);
-assert.equal(Engine.plans(late).find(plan => plan.id === 'full').cost, 2);
-assert.ok(Engine.connection(late, Engine.plans(late).find(plan => plan.id === 'full')).steps.includes('Hard to focus · Cognitive'));
-act(late, 'pick', 'small');
-assert.equal(Engine.plans(late).some(plan => plan.kind === 'project'), false);
-assert.deepEqual(Engine.restore(Engine.snapshot(late)), late);
-assert.equal(Engine.restore({ week: template, moves: [['pick', 'full']] }), null);
-const legacyWeek = { ...template, version: 2 };
-const legacyRun = Engine.restore({ week: legacyWeek, moves: [['decide', 1], ['plan'], ['pick', 'small']] });
-assert.deepEqual(Engine.snapshot(legacyRun).week, legacyWeek);
-assert.equal(total(legacyRun), 1);
-
-const guidedWeek = Engine.makeWeek('jay', 'starter');
-assert.equal(Engine.makeWeek('ari', 'starter'), null);
-assert.equal(Engine.start({ ...guidedWeek, version: 2 }), null);
-const guided = Engine.start(guidedWeek);
-const guidedLate = Engine.start(guidedWeek);
-assert.equal(Engine.card(guided).choices.length, 2);
-assert.equal(Engine.card(guided).situation,
-  'Jay’s friends invite her to game night. She also needs time to map her own game level.');
-assert.equal(Engine.dispatch(guided, 'decide', 2), false);
-act(guidedLate, 'decide', 0);
-act(guidedLate, 'plan');
-assert.equal(Engine.dispatch(guidedLate, 'pick', 'full'), false);
-assert.deepEqual(Engine.plans(guidedLate).map(option => option.id), ['small', 'full', 'prepare']);
-act(guidedLate, 'pick', 'small');
-assert.deepEqual(guidedLate.progress, [1, 0, 0]);
-act(guidedLate, 'next');
-assert.deepEqual(guidedLate.notes[0].cues, ['tired', 'distracted']);
-act(guided, 'decide', 1);
-assert.equal(Engine.plans(guided).find(option => option.id === 'full').cost, 2);
-assert.equal(Engine.dispatch(guided, 'pick', 'full'), false);
-act(guided, 'plan');
-act(guided, 'pick', 'full');
-assert.equal(guided.last.stageComplete, true);
-assert.equal(guided.last.steps, 2);
-act(guided, 'next');
-for (let day = 2; day <= 7; day++) {
-  act(guided, 'pass');
-  act(guided, 'plan');
-  const full = Engine.plans(guided).find(option => option.id === 'full');
-  if (full) act(guided, 'pick', 'full');
-  if (day === 6) {
-    assert.match(Engine.plans(guided).find(option => option.id === 'showcase').label, /Playtest/);
-    act(guided, 'pick', 'showcase');
-    assert.equal(guided.last.share, 'finished');
-    assert.equal(Engine.dispatch(guided, 'pick', 'showcase'), false);
-  }
-  act(guided, 'next');
-}
-assert.equal(total(guided), 6);
-assert.deepEqual(Engine.restore(Engine.snapshot(guided)), guided);
-assert.deepEqual(Engine.start(guided.week).week, guidedWeek);
-
-for (const share of ['draft', 'idea', null]) {
-  const run = Engine.start(guidedWeek);
-  for (let day = 1; day <= 7; day++) {
-    act(run, 'pass');
-    act(run, 'plan');
-    if (day === 1 && share === 'draft') act(run, 'pick', 'small');
-    if (day === 6 && share) {
-      act(run, 'pick', 'showcase');
-      assert.equal(run.last.share, share);
-    }
-    if (day === 7) assert.equal(Engine.dispatch(run, 'pick', 'showcase'), false);
-    act(run, 'next');
-  }
-  assert.equal(run.log.find(entry => entry.share)?.share ?? null, share);
-  assert.deepEqual(Engine.restore(Engine.snapshot(run)), run);
-}
-
-const sample = { id: 'custom-example', title: '<em>A fictional card</em>', situation: 'Plans change for {name} after school.',
-  choices: [{ pattern: 'prepare', cost: 1 }, { pattern: 'space', cost: 0 }] };
-assert.ok(Engine.customCard(sample));
-assert.equal(Engine.customCard({ ...sample, choices: [{ pattern: 'space', cost: 1 }, { pattern: 'prepare', cost: 1 }] }), null);
-const workshop = Engine.makeWeek('sam', 'challenge', { first: true, custom: sample, random: seeded(19) });
-assert.ok(workshop.cards.includes(sample.id));
-assert.equal(workshop.cards[0], 'invite');
-assert.ok(workshop.cards.some(id => category(id) === 'outside'));
-assert.ok(workshop.cards.some(id => category(id) === 'body'));
-assert.deepEqual(workshop.budgets, [3, 3, 2, 3, 2, 3, 3]);
-const passing = Engine.start(workshop);
-const practice = Engine.card({ ...passing, day: workshop.cards.indexOf(sample.id) + 1 });
-assert.equal(practice.situation, sample.situation);
-assert.equal(practice.choices[0].text, 'Sam worked out one step to try.');
-for (let day = 1; day <= Engine.days; day++) {
-  assert.equal(passing.day, day);
-  const before = passing.time;
-  act(passing, 'support');
-  act(passing, 'pass');
-  assert.equal(passing.time, before);
-  act(passing, 'plan');
-  assert.equal(Engine.plans(passing).some(plan => plan.id === 'showcase'), day === 6);
-  act(passing, 'next');
-}
-assert.equal(passing.phase, 'summary');
-assert.equal(total(passing), 0);
-assert.ok(passing.log.some(entry => entry.kind === 'outside'));
-assert.deepEqual(Engine.restore(Engine.snapshot(passing)), passing);
-assert.deepEqual(Engine.start(passing.week).week, workshop);
-assert.equal(Engine.dispatch(passing, 'next'), false);
-
-const priorities = {
-  project: ['full', 'small', 'prepare'],
-  rest: ['recover', 'outside', 'small', 'full'],
-  social: ['connect', 'play', 'full', 'small'],
-  cheapest: ['full', 'small'],
-  repeated: ['prepare', 'small', 'full'],
-  adaptive: ['reflect', 'create', 'full', 'small'],
-  varied: []
-};
-
-for (const [style, priority] of Object.entries(priorities)) {
-  let completed = 0;
-  let linked = 0;
-  let collabs = 0;
-  let moments = 0;
-  const shapes = new Set();
-  for (let i = 0; i < 250; i++) {
-    const random = seeded(101 + i);
-    const character = CHARACTERS[i % CHARACTERS.length].id;
-    const mode = i % 2 ? 'standard' : 'challenge';
-    const state = Engine.start(Engine.makeWeek(character, mode, { first: i % 9 === 0, random }));
-    assert.ok(state.week.cards.slice(5).every(id => WEEKEND_CARDS.has(id)));
-    while (state.phase !== 'summary') {
-      const event = Engine.card(state);
-      const weights = choice => {
-        if (style === 'project') return 3 - choice.cost + (choice.cues.includes('clear') ? 5 : 0);
-        if (style === 'adaptive') return 2 - choice.cost + (choice.cues.some(cue => !state.conditions[CUES[cue][0]]) ? 2 : 0);
-        if (style === 'social') return 5 * choice.cues.filter(cue => ['backed', 'included'].includes(cue)).length - choice.cost;
-        if (style === 'rest') return choice.cues.filter(cue => ['rested', 'comfortable', 'settled'].includes(cue)).length * 5 - choice.cost - (choice.tomorrow?.cues.includes('tired') ? 6 : 0);
-        if (style === 'varied') return random();
-        return -choice.cost;
-      };
-      const answers = event.choices.map((choice, index) => ({ index, cost: choice.cost, weight: weights(choice) }))
-        .filter(choice => choice.cost <= state.time).sort((a, b) => b.weight - a.weight);
-      act(state, 'decide', answers[0].index);
-      act(state, 'plan');
-      while (state.time > 0) {
-        const options = Engine.plans(state).filter(plan => plan.cost <= state.time);
-        if (!options.length) break;
-        const option = style === 'varied' ? options[Math.floor(random() * options.length)]
-          : priority.map(id => options.find(plan => plan.id === id)).find(Boolean);
-        if (!option) break;
-        act(state, 'pick', option.id);
+  for (const saturday of frontier) {
+    weekdayPaths++;
+    const available = choices(saturday);
+    assert.ok(available.length >= 2 && available.length <= 3);
+    assert.equal(available.includes('full'), saturday.pieces === 6);
+    assert.equal(available.includes('pair'), saturday.pieces >= 4 && saturday.partner === WeekGame.partner.booked);
+    assert.ok(!saturday.tired);
+    if (saturday.pieces === 0) assert.deepEqual(available, ['idea', 'skip']);
+    for (const selected of available) {
+      const sunday = day(saturday, selected);
+      assert.equal(sunday.ending, selected);
+      assert.deepEqual(choices(sunday), ['break', 'plan']);
+      for (const after of choices(sunday)) {
+        const ended = day(sunday, after);
+        assert.equal(ended.phase, 'summary');
+        assert.equal(ended.ending, selected);
+        assert.equal(ended.pieces, saturday.pieces);
+        assert.equal(WeekGame.view(ended).ending, WeekGame.endings[selected]);
+        assert.equal(WeekGame.step(ended, 'next'), null);
+        assert.equal(ended.turns.length, 7);
+        finishedRuns++;
       }
-      assert.ok(state.time >= 0);
-      assert.ok(state.progress.every(steps => steps >= 0 && steps <= 2));
-      act(state, 'next');
     }
-    assert.deepEqual(Engine.restore(Engine.snapshot(state)), state);
-    assert.doesNotMatch(JSON.stringify(state.log), unresolvedCopy);
-    completed += total(state) === 6;
-    linked += state.log.some(entry => entry.chain.length >= 3);
-    collabs += state.routes.includes('shared');
-    moments += state.log.some(entry => entry.moment);
-    shapes.add(state.progress.join('') + ':' + state.routes.join(','));
   }
-  console.log(style.padEnd(9), 'projects finished:', completed + '/250,', 'shared routes:', collabs + '/250,',
-    'visible chains:', linked + '/250,', 'special moments:', moments + '/250,', 'project patterns:', shapes.size);
 }
-console.log('PASS: 1,750 strategy runs plus content, recovery, save, replay, workshop and support checks.');
-`, context);
+
+const rehearsed = play(jay, ['short', 'push', 'build', 'build', 'build']);
+assert.match(WeekGame.view(step(rehearsed, 'full')).result.detail, /without needing the controls explained/);
+const partnerRehearsal = play(jay, ['short', 'pace', 'friend', 'friend', 'friend']);
+assert.equal(partnerRehearsal.pieces, 3);
+assert.ok(!choices(partnerRehearsal).includes('pair'));
+const partnerReady = play(jay, ['short', 'push', 'friend', 'friend', 'friend']);
+assert.equal(partnerReady.pieces, 4);
+assert.match(WeekGame.view(step(partnerReady, 'pair')).result.detail, /before either saw the clue/);
+
+console.log(`PASS: five characters, ${weekdayPaths} weekday paths and ${finishedRuns} complete runs with replay checks after each move.`);

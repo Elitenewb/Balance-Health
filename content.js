@@ -1,451 +1,318 @@
-/* BALANCE — authored fictional situations and qualitative game conditions. */
-const DIMENSIONS = {
-  "p": [
-    "Physical",
-    "Body and energy"
-  ],
-  "e": [
-    "Emotional",
-    "Feelings and coping"
-  ],
-  "s": [
-    "Social",
-    "Relationships and belonging"
-  ],
-  "c": [
-    "Cognitive",
-    "Thinking and learning"
-  ]
-};
-const CUES = {
-  "rested": [
-    "p",
-    "Fresh energy"
-  ],
-  "tired": [
-    "p",
-    "Low energy"
-  ],
-  "comfortable": [
-    "p",
-    "More comfortable"
-  ],
-  "sore": [
-    "p",
-    "Needs comfort"
-  ],
-  "ready": [
-    "e",
-    "Feels ready"
-  ],
-  "worried": [
-    "e",
-    "Feels worried"
-  ],
-  "curious": [
-    "e",
-    "Curious to try"
-  ],
-  "settled": [
-    "e",
-    "Room to breathe"
-  ],
-  "backed": [
-    "s",
-    "Feels backed up"
-  ],
-  "included": [
-    "s",
-    "Feels included"
-  ],
-  "disconnected": [
-    "s",
-    "Missing a connection"
-  ],
-  "boundary": [
-    "s",
-    "Boundary made clear"
-  ],
-  "clear": [
-    "c",
-    "Clear next step"
-  ],
-  "distracted": [
-    "c",
-    "Hard to focus"
-  ],
-  "learning": [
-    "c",
-    "A new idea"
-  ]
-};
-
-const EVENTS = [
-  {"id":"invite","category":"opportunity","title":"The game night","situation":"Friends are playing a favourite online game tonight. Tomorrow there is an early activity. Keep some time for the rest of the evening.","help":"A boundary can be friendly. Friends should respect a decision to leave.",
-    "choices": [
-      {"label":"Stay for the group’s last game","cost":2,"preview":"A longer game together. Tomorrow may feel tiring.","text":"The group has one more great round together. It runs later than {name} expected.","cues":["included"],"tomorrow":{"text":"Less sleep may make tomorrow tiring and harder to focus.","cues":["tired","distracted"]}},
-      {"label":"Join for one match, then leave","cost":1,"preview":"One match together, with time left tonight.","text":"A time limit makes space for both connection and other plans.","cues":["included"]},
-      {"label":"Arrange another game and keep tonight free","cost":0,"preview":"Keep tonight open. A friend might take up the plan.","text":"Missing out can feel disappointing, but planning protects time tonight.","cues":["worried"],"tomorrow":{"text":"In this story, a friend agrees to play another day.","cues":["backed","ready"]}}
+/* The original cast and illustrations carry over. Each character has a new, authored week. */
+const WEEK_STORIES = {
+  jay: {
+    name: 'Jay', project: 'Co-op game level', artifact: 'level',
+    partner: 'Mika',
+    pieces: ['Start island', 'Moving bridge', 'Checkpoint', 'Two-player switch', 'Final jump', 'Finish gate'],
+    scenes: [
+      {
+        title: 'One more round?',
+        setup: 'Jay wants to get her co-op level in front of players on Saturday. Tonight, her friends invite her to game night.',
+        long: ['Stay for the last round', 'Mika likes how Jay helped the team through a tricky jump and offers to test her level. The game runs late.'],
+        short: ['Leave after one match and build the start island', 'Jay gets a good round with her friends and still has time to build the starting point.']
+      },
+      {
+        title: 'Schoolwork first',
+        setup: 'A school assignment takes longer than Jay thought. How much of the evening should she spend on her level?',
+        push: ['Keep building until late', 'Jay gets a stretch of the route working, then notices how late it is.'],
+        pace: ['Build one piece, then wind down', 'Jay makes one small piece of the level and calls it a night.'],
+        tiredPace: ['Save the level for tomorrow and get some sleep', 'Jay closes the editor. After the late game, an early night gives her a chance to catch up on sleep.']
+      },
+      {
+        title: 'Rain changes the plan',
+        setup: 'A downpour cancels Jay’s park trip. She has an indoor afternoon she hadn’t planned for.',
+        build: ['Use the afternoon to build the route', 'Jay opens the editor and the route gets a bit longer.'],
+        offer: ['Show Mika the idea for the level', 'Mika wants to see how the two players are supposed to help each other. She offers to test it.'],
+        book: ['Use the time to book a test with Mika', 'Mika and Jay pick a Saturday slot and make time to rehearse before then.']
+      },
+      {
+        title: 'Time to check in',
+        setup: 'Mika has a few minutes after school. This is Jay’s last good chance to work with her before Friday.',
+        build: ['Keep the afternoon for building', 'Jay opens up the next part of the route.'],
+        cancel: ['Give up the rehearsal and keep building', 'Jay tells Mika she needs the time for the level. Mika opens up her Saturday slot.'],
+        offer: ['Ask if Mika would test the level', 'Mika says she’d like to try it, but they still need to pick a Saturday time.'],
+        book: ['Book a test and tune one piece together', 'They pick a Saturday time, then work out a change to the route.'],
+        keep: ['Rehearse with Mika and fix one piece', 'Mika shows Jay where a new player might get stuck. They make one fix and keep their test time.']
+      },
+      {
+        title: 'The night before',
+        setup: 'Jay wants to change three things at once. She has one evening left before people can play.',
+        ready: 'The route runs from start to finish. Jay has one evening to decide how people will try it.',
+        build: ['Use the evening on the route', 'Jay works through the next pieces in order.'],
+        rehearse: ['Practise explaining the first jump', 'Jay practises giving one clear instruction before someone starts.'],
+        invite: ['Ask Mika for a Saturday test slot', 'Mika finds a Saturday time. The route stays as it was.'],
+        book: ['Book with Mika and make one fix', 'They agree on a time and make one quick change.'],
+        partner: ['Use the rehearsal on the co-op switch', 'Jay asks Mika to watch what happens when both players reach the switch.']
+      },
+      {
+        title: 'Saturday playtest',
+        setup: 'A flashy demo clip is going around at school. At the open table, Jay can find out what people actually do when they get the controls.',
+        full: ['Put the full level in players’ hands', 'Two visitors cross the islands, figure out the last jump together, and reach the finish gate.'],
+        pair: ['Test the working route with Mika', 'Mika tests the first route with another player. They find the spot where one player should go first.'],
+        draft: ['Show the pieces that are ready', 'A visitor looks at the draft and suggests where the next island could go.'],
+        idea: ['Show the idea for the level', 'A visitor suggests starting with two islands and one jump between them.'],
+        skip: ['Keep the level at home', 'The open table closes without anyone trying Jay’s level.'],
+        demoFocus: 'The first player starts without needing the controls explained again.',
+        pairFocus: 'The testers spot that both players reached the switch before either saw the clue.'
+      },
+      {
+        title: 'A Sunday reset',
+        setup: 'Jay’s shoulders are stiff after time at the computer. She gets up to stretch and decides how to leave things for next week.',
+        break: ['Stretch and take the afternoon off', 'Jay puts the level away so she can return with fresh eyes.'],
+        plan: ['Stretch, then set a time to try one jump', 'Jay puts a short session on the calendar. Next time she knows exactly where to start.']
+      }
     ]
   },
-  {"id":"club","category":"opportunity","title":"A new club","situation":"A friend invites {name} to try a new art club. {He} has never done anything like it.","help":"New experiences can be exciting and uncomfortable at the same time.",
-    "choices": [
-      {"label":"Try the whole session","cost":2,"preview":"More time to experiment with art.","text":"{name} tried making prints in the art club. By the end, {he} had made one that looked like ripples in a pond.","cues":["curious","learning"],"moment":true},
-      {"label":"Visit briefly with a friend","cost":1,"preview":"Go with someone you know.","text":"A familiar person can make a new situation easier.","cues":["backed"]},
-      {"label":"Ask about next week and keep today free","cost":0,"preview":"Find out when you could go later.","text":"Getting information now leaves room for existing plans.","cues":["clear"]}
+  ari: {
+    name: 'Ari', project: 'Three-part track', artifact: 'track',
+    partner: 'Sam',
+    pieces: ['Street beat', 'Bass loop', 'Melody', 'First transition', 'Quiet break', 'Ending'],
+    scenes: [
+      {
+        title: 'The last sound on the walk',
+        setup: 'Ari wants people to hear his track on Saturday. Sam invites him on a sound walk that finishes after Ari usually gets home.',
+        long: ['Stay for the last stop on the sound walk', 'They find a gate that clicks in time. Sam offers to listen to the mix, but Ari gets home late.'],
+        short: ['Record the street beat and head home', 'Ari brings home a beat he can start with and keeps his usual evening.']
+      },
+      {
+        title: 'Headphones or bedtime?',
+        setup: 'Ari finishes his chores just as he thinks of a good way to layer the sounds. The evening is already going fast.',
+        push: ['Keep mixing into the night', 'The track starts to come together. Ari takes off his headphones well past his usual bedtime.'],
+        pace: ['Mix one part and put the headphones away', 'Ari finishes a small section at a comfortable volume and winds down.'],
+        tiredPace: ['Skip mixing tonight and get some sleep', 'Ari leaves the sounds for tomorrow and heads to bed early.']
+      },
+      {
+        title: 'A closed studio',
+        setup: 'A leaking pipe closes the music room. Ari can still work on the track at home or catch Sam after school.',
+        build: ['Take the mix home and keep working', 'Ari uses sounds he already recorded to move the track forward.'],
+        offer: ['Play Sam a clip on the way out', 'Sam hears the rhythm Ari is going for and offers to help with a listening test.'],
+        book: ['Find a Saturday listening time with Sam', 'Sam and Ari save a Saturday slot and agree to rehearse once first.']
+      },
+      {
+        title: 'Two ears or one?',
+        setup: 'Ari knows the mix so well that he can’t tell where it’s confusing. Sam is free for a few minutes today.',
+        build: ['Use the time to work on the mix alone', 'Ari puts the next parts in place while it’s quiet.'],
+        cancel: ['Cancel the rehearsal and keep mixing', 'Ari lets Sam know he needs the time. Sam frees up his Saturday slot.'],
+        offer: ['Ask Sam to help with a listening test', 'Sam is interested. They still need a time.'],
+        book: ['Book with Sam and change one part', 'They agree on Saturday, and Sam helps Ari hear what to change.'],
+        keep: ['Keep the rehearsal and tweak the mix together', 'Sam points out a buried sound. Ari makes a change and keeps their test booked.']
+      },
+      {
+        title: 'Stuck in the mix',
+        setup: 'Ari keeps replaying the same two seconds. He has one more evening before the listening table opens.',
+        ready: 'Ari has a complete track. He can decide what will make it easiest to hear through once.',
+        build: ['Move on and mix the next sections', 'Ari lets the old section sit and builds the next one.'],
+        rehearse: ['Practise running the track for a new listener', 'Ari puts the headphones in place and practises getting the track started.'],
+        invite: ['Call Sam and book a listening test', 'Sam can make a Saturday slot for the test.'],
+        book: ['Book with Sam and fix one part', 'They agree on a time and make one change before closing the mix.'],
+        partner: ['Ask Sam to watch for the first change in rhythm', 'They decide how to tell if a fresh listener can hear the beat change.']
+      },
+      {
+        title: 'Saturday listening table',
+        setup: 'Ari could show off a loud clip like the ones he’s seen online. He wants to know what people hear when the mix gets quiet, too.',
+        full: ['Play the complete track', 'A visitor makes it all the way through, taps along to the ending, and asks where Ari found the beat.'],
+        pair: ['Run a listening test with Sam', 'Sam sets a visitor up to hear the opening, then helps Ari find the spot where the listener loses the beat.'],
+        draft: ['Play a piece of the unfinished mix', 'A visitor hears the clip and suggests leaving more space around the beat.'],
+        idea: ['Describe the sounds for the track', 'A visitor suggests recording a short repeating sound to start.'],
+        skip: ['Save the mix for another day', 'The listening table closes without anyone trying Ari’s mix.'],
+        demoFocus: 'A first-time listener finds the play button and hears the opening on their own.',
+        pairFocus: 'The listener hears the rhythm change before the melody comes in.'
+      },
+      {
+        title: 'A quiet Sunday',
+        setup: 'After a week of headphones, Ari wants some quiet. He turns the volume down and decides what to do next.',
+        break: ['Put the headphones away for the afternoon', 'Ari leaves the track alone for a while and enjoys the quiet.'],
+        plan: ['Set a short listening session for next week', 'Ari picks a time to listen once through at a comfortable volume.']
+      }
     ]
   },
-  {"id":"team","category":"opportunity","title":"A team needs one more","situation":"A friendly team needs another player at lunchtime and after school. {name} also wanted a quiet afternoon.","help":"Movement can look different for different bodies and abilities.",
-    "choices": [
-      {"label":"Join both sessions","cost":2,"preview":"More time with the team. You may want extra recovery.","text":"{name} joined two friendly games and helped a teammate make a pass. Later, {he} wanted time to rest.","cues":["included","ready"],"tomorrow":{"text":"Extra activity may leave the body needing recovery.","cues":["tired"]},"moment":true},
-      {"label":"Join just at lunchtime","cost":1,"preview":"Play once and keep the afternoon open.","text":"A shorter session offers movement and connection while leaving time.","cues":["rested","included"]},
-      {"label":"Cheer for the team and keep the afternoon free","cost":0,"preview":"Be there for the team from the side.","text":"Supporting others can strengthen connection without joining every activity.","cues":["included"]}
+  sam: {
+    name: 'Sam', project: 'Tabletop water wheel', artifact: 'exhibit',
+    partner: 'Noor',
+    pieces: ['Base', 'Wheel', 'Axle', 'Water chute', 'Splash guard', 'Display card'],
+    scenes: [
+      {
+        title: 'The last machine',
+        setup: 'Sam wants visitors to try his model water wheel on Saturday. Noor’s family invites him to a science hall that stays open late.',
+        long: ['Stay to try the last machine with Noor', 'Noor sees Sam figuring out how a model turns and offers to test his wheel. They get home late.'],
+        short: ['Leave after the first room and start the base', 'Sam gets to see a few models and comes home with time to make the base.']
+      },
+      {
+        title: 'A crowded evening',
+        setup: 'Tidying up after dinner takes longer than planned. Sam still has parts to cut for the model.',
+        push: ['Keep making pieces after bedtime', 'Sam gets parts made, but puts away his tools later than he meant to.'],
+        pace: ['Make one piece and put the tools away', 'Sam gets one piece ready, clears the table, and stops for the night.'],
+        tiredPace: ['Put the tools away and turn in early', 'Sam leaves the parts on a tray for tomorrow and goes to bed.']
+      },
+      {
+        title: 'The workshop is closed',
+        setup: 'A broken tap closes the school workshop. Sam has supplies at home and a free afternoon he hadn’t expected.',
+        build: ['Use the spare afternoon on the tabletop model', 'Sam makes the next parts with what he has at home.'],
+        offer: ['Show Noor how the parts are meant to fit', 'Noor wants to try pouring the water herself. She offers to test the wheel.'],
+        book: ['Arrange a test time with Noor', 'Noor and Sam book Saturday and agree to practise beforehand.']
+      },
+      {
+        title: 'Someone new at the table',
+        setup: 'Sam already knows which way the wheel goes. He wonders what someone seeing the model for the first time would do.',
+        build: ['Use the afternoon to make more pieces', 'Sam fits the next parts to the model.'],
+        cancel: ['Give up the rehearsal to build the model', 'Sam tells Noor he needs to build. Noor frees up her Saturday slot.'],
+        offer: ['Ask Noor if she could test the wheel', 'Noor wants to try the model. They still need to find a time.'],
+        book: ['Book Noor and fit one piece together', 'They agree on Saturday and work out how one piece should sit.'],
+        keep: ['Rehearse and fix one part with Noor', 'Noor finds a place where a piece shifts. They secure it and keep the Saturday test.']
+      },
+      {
+        title: 'Too many tweaks',
+        setup: 'Sam has a list of things he could improve, and thinking about all of them at once is slowing him down.',
+        ready: 'The wheel is ready. Sam can use the evening to practise how a visitor will use it.',
+        build: ['Work through the next pieces in order', 'Sam chooses where to start and gets the model further along.'],
+        rehearse: ['Practise showing where to pour', 'Sam plans one clear instruction for someone using the wheel.'],
+        invite: ['Ask Noor to book a test time', 'Noor agrees to a Saturday slot. The model stays as it is.'],
+        book: ['Book with Noor and fit one part', 'They pick a time and make one change together.'],
+        partner: ['Ask Noor to watch where the water lands', 'Sam and Noor decide how to check what a visitor does with the cup.']
+      },
+      {
+        title: 'Saturday exhibit',
+        setup: 'Sam saw a video of a perfect water wheel. Today he gets a chance to see what happens when someone else pours.',
+        full: ['Open the complete exhibit', 'A visitor follows the display, pours the water, and makes the model turn.'],
+        pair: ['Test the working wheel with Noor', 'Noor has a visitor try the cup and the chute. Together they find the right spot to pour.'],
+        draft: ['Show the parts of the model that fit', 'A visitor looks at the pieces and suggests how to hold the chute steady.'],
+        idea: ['Explain the idea for the wheel', 'A visitor suggests starting by checking what makes the wheel turn freely.'],
+        skip: ['Leave the model at home', 'The exhibit closes without anyone trying Sam’s model.'],
+        demoFocus: 'A visitor spots the pouring point and gets the wheel turning on the first try.',
+        pairFocus: 'The test shows exactly where a new visitor reaches for the cup.'
+      },
+      {
+        title: 'Hands off for a bit',
+        setup: 'Sam’s fingers are stiff from holding tiny parts. He shakes his hands out and thinks ahead to the next build.',
+        break: ['Put the tools away for the day', 'Sam rests his hands and leaves room on the table for something else.'],
+        plan: ['Set a short time to work on the wheel', 'Sam sets a short session for next week, with a break built in.']
+      }
     ]
   },
-  {"id":"kindness","category":"opportunity","title":"An unexpected kindness","situation":"A classmate sees {name} sitting alone. The classmate invites {him} to join a group.","help":"No one has to accept every invitation to be a good friend.","opening":{"text":"Being welcomed can feel good. This happened without {name} planning it.","cues":["included"]},
-    "choices": [
-      {"label":"Join the group","cost":1,"preview":"Feels backed up · Feels ready","text":"Accepting an invitation can help a friendship grow.","cues":["backed","ready"]},
-      {"label":"Chat briefly, then return to a favourite hobby","cost":1,"preview":"Curious to try · Feels included","text":"Enjoyment and connection can both fit into a short visit.","cues":["curious","included"]},
-      {"label":"Thank the classmate and arrange another time","cost":0,"preview":"Feels included","text":"A friendly response keeps the invitation open while respecting personal space.","cues":["included"]}
+  mika: {
+    name: 'Mika', project: 'Puzzle for lunch', artifact: 'puzzle',
+    partner: 'Jay',
+    pieces: ['Puzzle board', 'First clue', 'Hidden piece', 'Working solution', 'Bonus clue', 'Puzzle pack'],
+    scenes: [
+      {
+        title: 'An extra puzzle',
+        setup: 'Mika is new at school and wants people to try her puzzle on Saturday. Jay invites her to a puzzle night with one round that runs late.',
+        long: ['Stay for the group’s final puzzle', 'Jay likes the clue Mika came up with and offers to test her puzzle. Mika gets home late.'],
+        short: ['Leave after one puzzle and make the board', 'Mika has fun with the group and gets home in time to start her own puzzle.']
+      },
+      {
+        title: 'One last clue?',
+        setup: 'Mika has just finished packing for tomorrow. The puzzle is on the desk and she can see what to add next.',
+        push: ['Stay up and add to the puzzle', 'Mika gets more of the puzzle working before putting it away late.'],
+        pace: ['Make one piece and wind down', 'Mika makes a small change and leaves the rest on the desk for tomorrow.'],
+        tiredPace: ['Leave the puzzle on the desk and sleep', 'Mika puts a bookmark where she stopped and takes an early night.']
+      },
+      {
+        title: 'A locked playground',
+        setup: 'Wind has brought branches down in the yard and the playground is closed after school. Mika can work inside or reach out to Jay.',
+        build: ['Use the indoor time to work on the puzzle', 'Mika moves the puzzle along with what she brought in her bag.'],
+        offer: ['Show Jay the puzzle idea inside', 'Jay asks what clue a player would see first and offers to test it.'],
+        book: ['Pick a testing time with Jay', 'They book Saturday and agree to do a quick rehearsal beforehand.']
+      },
+      {
+        title: 'What does the clue mean?',
+        setup: 'Mika knows the answer already. Jay could show her what the clues look like to somebody seeing them for the first time.',
+        build: ['Spend the afternoon making more of the puzzle', 'Mika makes progress while she has room to lay the pieces out.'],
+        cancel: ['Give up the rehearsal to make more pieces', 'Mika lets Jay know she needs the time. Jay frees up her Saturday slot.'],
+        offer: ['Ask if Jay would try a clue later', 'Jay offers to test the puzzle if they can find a time.'],
+        book: ['Book a test and adjust one clue together', 'They set a time. Jay’s question gives Mika a way to improve one piece.'],
+        keep: ['Keep the rehearsal and fix one piece', 'Jay shows where a new player could guess wrong. Mika makes a fix and keeps their time.']
+      },
+      {
+        title: 'Too close to the puzzle',
+        setup: 'Mika has looked at the puzzle so long that every clue feels obvious to her. The open table is tomorrow.',
+        ready: 'The puzzle pack is finished. Mika wants a player to know where to start without giving the answer away.',
+        build: ['Use the evening on the next pieces', 'Mika picks a clear next step and moves the puzzle forward.'],
+        rehearse: ['Practise giving the starting instruction', 'Mika works out how to get a player started and leave the surprise intact.'],
+        invite: ['Ask Jay to book a test slot', 'Jay can make Saturday. Mika keeps the puzzle at its current size.'],
+        book: ['Book Jay and make one quick change', 'They pick a time and work through one small fix.'],
+        partner: ['Ask Jay to watch where a solver hesitates', 'They agree to let a new player try before they offer a hint.']
+      },
+      {
+        title: 'Saturday puzzle table',
+        setup: 'Mika has watched clips that skip straight to the answer. At the table, she gets to see how people work it out.',
+        full: ['Put out the full puzzle pack', 'A visitor follows the trail, finds the hidden piece, and solves the bonus clue.'],
+        pair: ['Test the working puzzle with Jay', 'Jay observes while a visitor solves the short version. They find a clue that could be clearer.'],
+        draft: ['Show the unfinished puzzle', 'A visitor suggests a promising place to hide the next clue.'],
+        idea: ['Talk someone through the idea', 'A visitor suggests giving players one very clear thing to look for first.'],
+        skip: ['Keep the puzzle in the bag', 'The table closes without anyone trying Mika’s puzzle.'],
+        demoFocus: 'The visitor gets going without asking where to begin.',
+        pairFocus: 'Jay marks the clue where the visitor pauses before finding the next piece.'
+      },
+      {
+        title: 'Room for a break',
+        setup: 'Mika has been leaning over small pieces all week. She stands up, stretches, and decides what to leave for another day.',
+        break: ['Take the afternoon away from the puzzle', 'Mika closes the puzzle box and gives herself time to move around.'],
+        plan: ['Set a time to try one clue next week', 'Mika marks a short session to try one clue with fresh eyes.']
+      }
     ]
   },
-  {"id":"lead","category":"opportunity","title":"A chance to lead","situation":"The teacher offers a chance to help organise a class event. {name} is excited but a little nervous.","help":"A little nervousness can be a sign that something matters.",
-    "choices": [
-      {"label":"Lead the whole task","cost":2,"preview":"A new idea · Feels ready · Tomorrow","text":"{name} made a list of what would happen first, next and last. The class used it. The group will need to check one detail tomorrow.","cues":["learning","ready"],"tomorrow":{"text":"Extra responsibility may bring some pressure tomorrow.","cues":["worried"]},"moment":true},
-      {"label":"Share the role with a partner","cost":1,"preview":"Feels backed up · Clear next step","text":"Sharing responsibility makes the task more manageable.","cues":["backed","clear"]},
-      {"label":"Help with one small job","cost":0,"preview":"Feels ready","text":"A smaller contribution can still be useful and meaningful.","cues":["ready"]}
-    ]
-  },
-  {"id":"library","category":"opportunity","title":"A quiet discovery","situation":"The library has a new book or puzzle {name} really wants to try. A friend is waiting outside.","help":"Being alone by choice is different from feeling lonely.",
-    "choices": [
-      {"label":"Explore together","cost":1,"preview":"Feels backed up · A new idea","text":"Shared interests can build knowledge and friendships.","cues":["backed","learning"]},
-      {"label":"Spend a longer time exploring alone","cost":2,"preview":"Room to breathe · A new idea","text":"{name} spotted a clue {he} had missed. {He} took a moment to enjoy figuring it out.","cues":["settled","learning"],"moment":true},
-      {"label":"Borrow it for later","cost":0,"preview":"Clear next step","text":"Making a plan protects future enjoyment without using much time now.","cues":["clear"]}
-    ]
-  },
-  {"id":"deadline","category":"routine","title":"The project deadline","situation":"A school project is due soon. {name} has a good idea but still needs to organise the work.","help":"Asking questions is part of learning, not a sign of failure.",
-    "choices": [
-      {"label":"Finish a large part tonight","cost":2,"preview":"Get a bigger piece ready. It may feel like a lot tonight.","text":"Focused work can build understanding, though a long session may feel tiring.","cues":["clear","worried"],"tomorrow":{"text":"Having work ready may reduce pressure tomorrow.","cues":["ready"]}},
-      {"label":"Work on one small section","cost":1,"preview":"Try a smaller step today.","text":"A manageable step can build confidence and leave time for other needs.","cues":["ready"]},
-      {"label":"Ask the teacher for a clearer plan","cost":0,"preview":"Get clearer instructions without using a block.","text":"Clarifying expectations can reduce uncertainty.","cues":["learning"]}
-    ]
-  },
-  {"id":"hunger","category":"routine","title":"A busy afternoon","situation":"After school, {name} is hungry. A snack is available. There’s also a friend to meet and a hobby to practise.","help":"Food and water are needs, not rewards. Eating enough matters during growth.","opening":{"text":"Hunger may make it harder to concentrate.","cues":["tired","distracted"]},
-    "choices": [
-      {"label":"Snack first, then spend time with the friend","cost":1,"preview":"More comfortable · Feels backed up","text":"Food gives the body energy and eating together can be enjoyable.","cues":["comfortable","backed"]},
-      {"label":"Snack first, then practise the hobby","cost":1,"preview":"More comfortable · Curious to try","text":"Meeting a body need can help {name} enjoy and focus on the hobby.","cues":["comfortable","curious"]},
-      {"label":"Have a snack and keep the afternoon open","cost":0,"preview":"More comfortable","text":"Even a short pause can help; more time remains for other plans.","cues":["comfortable"]}
-    ]
-  },
-  {"id":"home","category":"routine","title":"More responsibility","situation":"A caregiver asks {name} to help prepare for a family gathering. {He} has other plans too.","help":"Caregivers can set reasonable responsibilities. It is also okay to ask for help or discuss timing.",
-    "choices": [
-      {"label":"Help with the whole preparation","cost":2,"preview":"Feels backed up · A new idea","text":"Contributing can build skills and family connection, but it uses time.","cues":["backed","learning"]},
-      {"label":"Agree on one specific job","cost":1,"preview":"Clear next step","text":"A clear agreement balances growing independence and responsibility.","cues":["clear"]},
-      {"label":"Discuss a different time to help","cost":0,"preview":"Boundary made clear · Tomorrow","text":"Negotiating a plan may help both people understand the priorities.","cues":["boundary"],"tomorrow":{"text":"In this story, the caregiver agrees to a later time.","cues":["included"]}}
-    ]
-  },
-  {"id":"screens","category":"routine","title":"The creative rabbit hole","situation":"{name} is making a digital animation and is enjoying it so much that time is passing quickly.","help":"Screen use is not all the same. Purpose, timing and breaks matter.",
-    "choices": [
-      {"label":"Keep creating for a long session","cost":2,"preview":"Needs comfort · A new idea","text":"Creative screen time can be rewarding; sitting for a long time may feel uncomfortable.","cues":["sore","learning"]},
-      {"label":"Set a stopping point and take a movement break","cost":1,"preview":"More comfortable · Clear next step","text":"A break can support comfort and concentration without ending the hobby.","cues":["comfortable","clear"]},
-      {"label":"Save the work and switch to something else","cost":0,"preview":"A new idea","text":"Stopping at a useful point can make returning easier.","cues":["learning"]}
-    ]
-  },
-  {"id":"morning","category":"routine","title":"A rushed morning","situation":"{name} woke up late after a noisy night. The bag is not ready and the bus leaves soon.","help":"Basic care is always available in the game. Real people may need support accessing it.","opening":{"text":"The noisy night was not a choice; tiredness can affect focus.","cues":["tired","distracted"]},
-    "choices": [
-      {"label":"Ask a caregiver to help pack while getting ready","cost":0,"preview":"Room to breathe","text":"Sharing a task can reduce pressure and help meet basic needs.","cues":["settled"]},
-      {"label":"Get ready and ask the school for help with missing supplies","cost":0,"preview":"Clear next step","text":"A backup plan can reduce worry without skipping care.","cues":["clear"]},
-      {"label":"Plan a calmer evening routine later","cost":1,"preview":"Room to breathe · Tomorrow","text":"Preparing ahead may reduce tomorrow’s rush.","cues":["settled"],"tomorrow":{"text":"The bag is ready the next morning.","cues":["clear"]}}
-    ]
-  },
-  {"id":"practice","category":"routine","title":"Practice or pause?","situation":"{name} wants to improve at an instrument. Practice is going slowly and frustration is building.","help":"Resilience can mean changing a strategy, not just trying harder.",
-    "choices": [
-      {"label":"Practise a smaller section with a break","cost":1,"preview":"Clear next step · Room to breathe","text":"Breaking a task into pieces can support learning and confidence.","cues":["clear","settled"]},
-      {"label":"Keep working on the hard part to discover a new technique","cost":2,"preview":"A new idea · Feels worried","text":"{name} finds a useful technique. After a long practice, {he} still feels frustrated.","cues":["learning","worried"]},
-      {"label":"Ask for a tip and return to it tomorrow","cost":0,"preview":"Room to breathe · Tomorrow","text":"Feedback may make the next attempt easier.","cues":["settled"],"tomorrow":{"text":"A useful tip gives {name} a clearer starting point.","cues":["clear"]}}
-    ]
-  },
-  {"id":"sweat","category":"body","title":"After PE","situation":"{name} notices stronger body odour after PE and feels a little self-conscious.","help":"Sweating and body odour are normal. Washing and deodorant can help; nobody deserves teasing.",
-    "choices": [
-      {"label":"Freshen up, then take extra time to get comfortable","cost":1,"preview":"Extra time to settle after washing.","text":"A quick wash and clean clothes are available. The extra time gave {name} a moment to settle.","cues":["comfortable","ready"]},
-      {"label":"Freshen up and ask about a simple routine","cost":0,"preview":"Use the washroom and get a tip.","text":"Knowing what to do next can reduce uncertainty.","cues":["clear"]},
-      {"label":"Freshen up now, then pack a spare shirt for tomorrow","cost":1,"preview":"Make tomorrow’s change of clothes easier.","text":"Planning for changing needs can make future routines easier.","cues":["comfortable"],"tomorrow":{"text":"{name} has fresh supplies ready the next day.","cues":["clear"]}}
-    ]
-  },
-  {"id":"acne","category":"body","title":"Picture day","situation":"A new pimple appears before class photos. {name} feels unsure about being photographed.","help":"Acne is common during puberty. If it is painful or concerning, a trusted adult or health professional can help.","opening":{"text":"In this story {name} feels self-conscious; acne itself is not a wellbeing penalty.","cues":["worried"]},
-    "choices": [
-      {"label":"Take the photo and focus on the memory","cost":0,"preview":"Feels included","text":"A photograph can be about experiences, not appearance.","cues":["included"]},
-      {"label":"Freshen up and take a little extra time before the photo","cost":1,"preview":"Leave more space to get comfortable","text":"Ordinary skin care is available. Taking extra time helped {name} feel more comfortable about the photo.","cues":["comfortable"]},
-      {"label":"Ask a trusted adult about skin care and photo choices","cost":0,"preview":"A new idea · Room to breathe","text":"Useful information and support may reduce worry.","cues":["learning","settled"]}
-    ]
-  },
-  {"id":"period","category":"body","title":"A period at school","situation":"{name} gets a period unexpectedly. {He} has no supplies in {his} bag and wants privacy.","help":"Menstruation is a normal body process. Supplies and privacy should be available without earning game points.",
-    "choices": [
-      {"label":"Ask the school nurse for supplies","cost":0,"preview":"Supplies and privacy now.","text":"Access to supplies can support comfort and reassurance.","cues":["comfortable","settled"]},
-      {"label":"Ask a trusted friend to help find supplies and an adult","cost":0,"preview":"A friend comes with you for support.","text":"A supportive friend can make it easier to ask for practical help.","cues":["comfortable","backed"]},
-      {"label":"Get supplies privately, then make a kit for later","cost":1,"preview":"Supplies now. Use the extra time on tomorrow’s kit.","text":"A trusted teacher helps {name} get supplies right away. Making a kit takes some extra time.","cues":["comfortable"],"tomorrow":{"text":"The kit is ready for future needs.","cues":["clear"]}}
-    ]
-  },
-  {"id":"voice","category":"body","title":"A voice surprise","situation":"{name}’s voice cracks while reading aloud. A few classmates are surprised. {He} wants to continue.","help":"Voice changes are a normal part of puberty for many people. Voice changes say nothing about skill or maturity.",
-    "choices": [
-      {"label":"Take a moment and continue","cost":0,"preview":"Room to breathe","text":"A brief pause and constructive thinking may help someone refocus.","cues":["settled"]},
-      {"label":"Ask to read a shorter part today","cost":0,"preview":"Clear next step","text":"Adjusting a challenge can protect confidence while still participating.","cues":["clear"]},
-      {"label":"Practise later with a supportive friend","cost":1,"preview":"Feels backed up · Feels ready","text":"Supportive practice can build confidence and connection.","cues":["backed","ready"]}
-    ]
-  },
-  {"id":"growth","category":"body","title":"Growing at different speeds","situation":"Two friends are growing at different speeds. {name} wonders if {his} body is changing at a normal pace.","help":"Puberty timing and changes vary. Comparing bodies is not a reliable way to judge health.",
-    "choices": [
-      {"label":"Look at a reliable puberty resource","cost":1,"preview":"A new idea · Room to breathe","text":"Accurate information can reduce worry and improve understanding.","cues":["learning","settled"]},
-      {"label":"Ask a trusted adult or health professional","cost":0,"preview":"Room to breathe","text":"Support can help answer questions about individual development.","cues":["settled"]},
-      {"label":"Enjoy an activity that is not about appearance","cost":1,"preview":"Curious to try","text":"Focusing on interests can remind someone that bodies are only one part of identity.","cues":["curious"]}
-    ]
-  },
-  {"id":"cramps","category":"body","title":"A change of plan","situation":"{name} has menstrual cramps before a favourite activity and feels uncomfortable.","help":"Severe or worrying pain deserves help from a trusted adult and healthcare professional.","opening":{"text":"Some people experience cramps. Discomfort is not a failure or a choice.","cues":["sore"]},
-    "choices": [
-      {"label":"Ask for help with the cramps and take a quiet break","cost":1,"preview":"Care now and a longer quiet break.","text":"Warmth and ordinary care are available right away. The extra quiet time is optional.","cues":["comfortable","settled"]},
-      {"label":"Ask an adult about taking part in a gentler way","cost":0,"preview":"See if there’s a gentler way to join.","text":"Adapting an activity can protect comfort and connection.","cues":["included"]},
-      {"label":"Tell a trusted adult and make a different plan","cost":0,"preview":"Get help and change the plan.","text":"Support can help {name} decide what feels manageable.","cues":["clear"]}
-    ]
-  },
-  {"id":"friend","category":"relationship","title":"Two invitations","situation":"Two friends invite {name} to different activities at the same time. Both sound fun.","help":"Friends can have different interests and can spend time apart.",
-    "choices": [
-      {"label":"Choose one and arrange another time with the other","cost":1,"preview":"Clear next step · Feels included","text":"A clear plan can protect friendships and avoid overcommitting.","cues":["clear","included"]},
-      {"label":"See if both friends want to meet together","cost":2,"preview":"Feels backed up · Feels ready","text":"Both friends agreed to meet. The group invented a game using ideas from both invitations.","cues":["backed","ready"],"moment":true},
-      {"label":"Keep the afternoon free and explain why","cost":0,"preview":"Room to breathe · Boundary made clear","text":"Personal space can be useful; communicating helps others understand.","cues":["settled","boundary"]}
-    ]
-  },
-  {"id":"message","category":"relationship","title":"The unread message","situation":"A friend has not replied to a message. {name} worries the friend is upset, but does not know why.","help":"Constructive thinking does not mean pretending everything is fine; it means considering other explanations.","opening":{"text":"Uncertainty can bring worry.","cues":["worried"]},
-    "choices": [
-      {"label":"Ask calmly tomorrow","cost":0,"preview":"Clear next step · Tomorrow","text":"Checking an assumption can prevent misunderstandings.","cues":["clear"],"tomorrow":{"text":"The friend says, “I was busy.”","cues":["included","settled"]}},
-      {"label":"Put the device away and enjoy another activity","cost":1,"preview":"Room to breathe","text":"Redirecting attention may reduce worry while waiting.","cues":["settled"]},
-      {"label":"Talk through the worry with a trusted person","cost":0,"preview":"A new idea","text":"Another perspective can help separate facts from guesses.","cues":["learning"]}
-    ]
-  },
-  {"id":"privacy","category":"relationship","title":"The shared photo","situation":"Someone posts a photo of {name} without permission. {He} feels uncomfortable.","help":"The person sharing a photo is responsible for asking permission first.","opening":{"text":"The other person chose to share it; {name} did not cause the situation.","cues":["worried","disconnected"]},
-    "choices": [
-      {"label":"Ask a trusted adult to help get it removed","cost":0,"preview":"Get adult help dealing with the post.","text":"Support can help protect privacy and reduce pressure.","cues":["boundary","settled"]},
-      {"label":"Ask the person to remove it, with adult backup available","cost":0,"preview":"Name the boundary, with an adult available.","text":"A clear boundary can explain what needs to change.","cues":["boundary"]},
-      {"label":"Step away and report the post with adult help","cost":0,"preview":"Step away while an adult helps you report it.","text":"Taking space and getting support can help someone feel safer.","cues":["settled"]}
-    ]
-  },
-  {"id":"borrow","category":"relationship","title":"The missing marker","situation":"A friend borrowed a favourite marker without asking. {name} feels annoyed.","help":"Borrowing needs permission. Saying no respectfully is allowed.","opening":{"text":"A boundary was crossed; annoyance can signal a need.","cues":["worried"]},
-    "choices": [
-      {"label":"Ask for it back and explain the boundary","cost":0,"preview":"Boundary made clear · Clear next step","text":"Clear communication can protect the item and the relationship.","cues":["boundary","clear"]},
-      {"label":"Take a short calming break, then talk","cost":1,"preview":"Room to breathe · Boundary made clear","text":"A pause may make it easier to choose respectful words.","cues":["settled","boundary"]},
-      {"label":"Ask an adult to help with the conversation","cost":0,"preview":"Clear next step","text":"A trusted adult can help if talking alone feels difficult.","cues":["clear"]}
-    ]
-  },
-  {"id":"peer","category":"relationship","title":"Everyone is joining","situation":"A group wants {name} to join an activity that sounds uncomfortable. A friend says, “Come on, everyone is doing it.”","help":"No one owes participation to a group. If pressure becomes bullying, adults should help.",
-    "choices": [
-      {"label":"Say no and suggest a different activity","cost":0,"preview":"Boundary made clear","text":"A boundary protects choice; an alternative may keep the connection.","cues":["boundary"]},
-      {"label":"Say no and spend time with a friend who also wants to leave","cost":1,"preview":"A friend backs up the decision to leave","text":"Supportive peers can make it easier to resist pressure.","cues":["backed"]},
-      {"label":"Leave the group and speak with a trusted adult","cost":0,"preview":"Room to breathe · Clear next step","text":"Getting help can be useful when pressure continues.","cues":["settled","clear"]}
-    ]
-  },
-  {"id":"repair","category":"relationship","title":"A joke went wrong","situation":"{name} made a joke that hurt a friend’s feelings. The friend is quiet now.","help":"An apology does not require the other person to forgive immediately.","opening":{"text":"A misunderstanding can affect both people.","cues":["worried","disconnected"]},
-    "choices": [
-      {"label":"Apologise now and make time to listen","cost":1,"preview":"Room to breathe · Boundary made clear","text":"The friend heard the apology and asked for a little space. Listening can start to rebuild trust.","cues":["settled","boundary"]},
-      {"label":"Take some space, then apologise tomorrow","cost":0,"preview":"Room to breathe · Tomorrow","text":"Space can help {name} choose thoughtful words.","cues":["settled"],"tomorrow":{"text":"{name} follows through with an apology tomorrow.","cues":["boundary"]}},
-      {"label":"Ask an adult to help with the conversation","cost":0,"preview":"Clear next step","text":"A neutral helper may make a difficult conversation easier.","cues":["clear"]}
-    ]
-  },
-  {"id":"presentation","category":"emotion","title":"The presentation","situation":"{name} will speak to the class tomorrow. {He} feels nervous and wants to do well.","help":"Feeling worried is not a mistake. Different strategies suit different situations.","opening":{"text":"Nervousness is a common response to a challenge.","cues":["worried"]},
-    "choices": [
-      {"label":"Practise with a friendly listener","cost":1,"preview":"Feels backed up · Feels ready","text":"Feedback and practice may build confidence.","cues":["backed","ready"]},
-      {"label":"Make a short cue card and do something relaxing","cost":1,"preview":"Clear next step · Room to breathe","text":"A simple plan and a break may reduce pressure.","cues":["clear","settled"]},
-      {"label":"Ask about a smaller presentation or other support","cost":0,"preview":"Clear next step","text":"Adjusting the task can make participation more manageable.","cues":["clear"]}
-    ]
-  },
-  {"id":"loss","category":"emotion","title":"A disappointing result","situation":"{name} wanted to join the team but did not make it. {He} feels disappointed.","help":"Sadness can show that something matters. No one needs to feel better immediately.","opening":{"text":"The selection result is outside {name}’s control.","cues":["worried"]},
-    "choices": [
-      {"label":"Talk it through and take extra time to unwind","cost":1,"preview":"Be heard and have more quiet time.","text":"A trusted person is available. Taking some extra space helps {name} catch {his} breath.","cues":["settled","included"]},
-      {"label":"Ask for feedback and plan a future attempt","cost":1,"preview":"Learn something for a future attempt.","text":"Useful feedback can turn disappointment into a next step.","cues":["clear","curious"]},
-      {"label":"Try another activity for now","cost":0,"preview":"Make room for something else today.","text":"Choosing a different focus can help while feelings settle.","cues":["curious"]}
-    ]
-  },
-  {"id":"anger","category":"emotion","title":"The unfair call","situation":"During a game, a referee makes a call {name} thinks is unfair. {His} heart is racing.","help":"Feeling angry is normal. It is possible to stand up for fairness without hurting anyone.","opening":{"text":"Anger can signal that something feels unfair.","cues":["worried"]},
-    "choices": [
-      {"label":"Pause, breathe, then ask about the rule","cost":1,"preview":"Room to breathe · A new idea","text":"Calming the body may help {name} explain what seems unfair.","cues":["settled","learning"]},
-      {"label":"Ask the coach to help resolve the problem","cost":0,"preview":"Clear next step","text":"A trusted adult can help everyone understand the rule.","cues":["clear"]},
-      {"label":"Take a break from the game","cost":0,"preview":"Room to breathe · More comfortable","text":"Stepping away can give strong feelings time to settle.","cues":["settled","comfortable"]}
-    ]
-  },
-  {"id":"overload","category":"emotion","title":"Too many things","situation":"{name} has several small tasks to finish and is not sure where to begin.","help":"Strong feelings can be useful signals that a plan needs to change.","opening":{"text":"Many demands can make thinking and planning harder.","cues":["worried","distracted"]},
-    "choices": [
-      {"label":"Choose one task and finish it","cost":1,"preview":"Clear next step · Feels ready","text":"A manageable step can reduce uncertainty.","cues":["clear","ready"]},
-      {"label":"Ask someone to help make a plan","cost":0,"preview":"Clear next step","text":"Support can make a difficult situation easier to organise.","cues":["clear"]},
-      {"label":"Take a short quiet break before starting","cost":1,"preview":"Room to breathe","text":"Resting attention may make it easier to return to a task.","cues":["settled"]}
-    ]
-  },
-  {"id":"identity","category":"emotion","title":"A changing interest","situation":"{name} no longer enjoys {his} favourite activity. {His} friends still love it.","help":"Interests can change as people grow. Nobody has to keep liking the same things.",
-    "choices": [
-      {"label":"Try a different hobby today","cost":1,"preview":"Curious to try · A new idea","text":"Trying something new can help {name} find out what {he} enjoys.","cues":["curious","learning"]},
-      {"label":"Tell friends and join a shorter session","cost":1,"preview":"Stay connected and still make time for other interests","text":"Honesty and shared time can help a changing friendship.","cues":["included"]},
-      {"label":"Take time to decide without making a big announcement","cost":0,"preview":"Room to breathe","text":"A little reflection can make it easier to understand changing preferences.","cues":["settled"]}
-    ]
-  },
-  {"id":"claim","category":"media","title":"The miracle product","situation":"A video claims one skin product works for everyone during puberty. The creator is paid to promote it.","help":"A paid promotion is not proof. Bodies respond differently to products.",
-    "choices": [
-      {"label":"Compare the claim with a public health resource","cost":1,"preview":"Check who made the claim and what it’s based on","text":"Independent information can help separate evidence from advertising.","cues":["clear"]},
-      {"label":"Ask a trusted adult or health professional","cost":0,"preview":"Room to breathe","text":"A reliable person can help {name} check whether the claim is useful.","cues":["settled"]},
-      {"label":"Scroll past and keep using the usual care routine","cost":0,"preview":"Boundary made clear","text":"Not acting on an unverified claim protects {name} from pressure.","cues":["boundary"]}
-    ]
-  },
-  {"id":"filter","category":"media","title":"The perfect-looking feed","situation":"A feed is full of highly edited photos. {name} starts comparing how {he} looks with the people in the photos.","help":"Appearance does not determine worth or health. Images may be selected, posed or edited.","opening":{"text":"Repeated comparisons may affect how someone feels.","cues":["worried"]},
-    "choices": [
-      {"label":"Look for clues that the images were edited","cost":1,"preview":"A new idea","text":"Understanding how media is made can change how we interpret it.","cues":["learning"]},
-      {"label":"Mute the account and explore a favourite interest","cost":0,"preview":"Room to breathe","text":"Changing what appears in a feed may reduce unwanted comparisons.","cues":["settled"]},
-      {"label":"Talk with a trusted person about the messages","cost":0,"preview":"Feels included · A new idea","text":"Another perspective can help question unrealistic expectations.","cues":["included","learning"]}
-    ]
-  },
-  {"id":"trend","category":"media","title":"A popular challenge","situation":"A creator suggests everyone should spend an entire evening following a new dance trend. It looks fun, but {name} has other plans.","help":"Peer and media influence can be positive, negative or mixed.",
-    "choices": [
-      {"label":"Try a short version with friends","cost":1,"preview":"Feels included · Fresh energy","text":"Movement and fun can support wellbeing without taking the whole evening.","cues":["included","rested"]},
-      {"label":"Make up a different dance","cost":2,"preview":"Curious to try · A new idea","text":"{name} made up a short dance. {He} enjoyed making up {his} own ending.","cues":["curious","learning"],"moment":true},
-      {"label":"Enjoy watching and keep the original plans","cost":0,"preview":"Room to breathe","text":"Enjoying media does not mean copying every suggestion.","cues":["settled"]}
-    ]
-  },
-  {"id":"rain","category":"outside","title":"Plans washed away","situation":"Heavy rain cancels an outdoor activity {name} was looking forward to.","help":"A changed plan is not a personal failure.","opening":{"text":"Weather is outside {name}’s control.","cues":["worried"]},
-    "choices": [
-      {"label":"Find a safe indoor way to move","cost":1,"preview":"Fresh energy · Feels ready","text":"Changing a plan can still provide movement and enjoyment.","cues":["rested","ready"]},
-      {"label":"Invite a friend to do an indoor hobby","cost":2,"preview":"Feels backed up · Feels ready","text":"{name} and a friend made a tiny city from scrap paper. Building it together made the new plan more fun.","cues":["backed","ready"],"moment":true},
-      {"label":"Use the unexpected free time for a different priority","cost":0,"preview":"Clear next step","text":"Flexible thinking can create an opportunity.","cues":["clear"]}
-    ]
-  },
-  {"id":"move","category":"outside","title":"A friend is moving","situation":"{name} finds out that a close friend is moving to another country. Both friends feel sad.","help":"Friendships can change over time. Missing someone is normal.","opening":{"text":"The move is outside {name}’s control. Sadness makes sense.","cues":["worried","disconnected"]},
-    "choices": [
-      {"label":"Make a memory together","cost":2,"preview":"Feels included","text":"{name} and the friend drew a map of places to remember after the move. Both enjoyed the time together and still felt sad.","cues":["included"],"moment":true},
-      {"label":"Plan a way to stay in touch with caregiver help","cost":1,"preview":"Clear next step · Feels included","text":"A realistic plan can protect connection across distance.","cues":["clear","included"]},
-      {"label":"Talk to a trusted person about the feelings","cost":0,"preview":"Room to breathe","text":"Support can help someone cope, even when the change cannot be stopped.","cues":["settled"]}
-    ]
-  },
-  {"id":"ill","category":"outside","title":"An unexpected illness","situation":"{name} wakes up feeling unwell. An adult helps {him} stay home and rest.","help":"When ill, follow trusted adult and healthcare advice. Essential care never costs game time.","opening":{"text":"Illness is not evidence of poor decisions.","cues":["tired","worried"]},
-    "choices": [
-      {"label":"Rest and enjoy a quiet hobby if comfortable","cost":1,"preview":"Room to breathe · More comfortable","text":"Recovery and enjoyable quiet activities may help.","cues":["settled","comfortable"]},
-      {"label":"Ask an adult to update friends and school","cost":0,"preview":"Feels included · Room to breathe","text":"Support can reduce worry about missed activities.","cues":["included","settled"]},
-      {"label":"Rest and plan how to catch up later with help","cost":0,"preview":"Clear next step · More comfortable","text":"A flexible plan allows recovery without needing to work while unwell.","cues":["clear","comfortable"]}
-    ]
-  },
-  {"id":"schedule","category":"outside","title":"A surprise schedule change","situation":"A family appointment takes some of the afternoon. {name} had planned to meet a friend.","help":"Children do not control every family commitment.","opening":{"text":"A change in the family schedule is outside {name}’s control.","cues":["worried"]},
-    "choices": [
-      {"label":"Let the friend know and arrange another time","cost":0,"preview":"Feels included · Clear next step","text":"Communication can protect a friendship when plans change.","cues":["included","clear"]},
-      {"label":"Bring a quiet hobby for the waiting time","cost":1,"preview":"Do something enjoyable during the wait","text":"A flexible activity can make waiting more enjoyable.","cues":["curious"]},
-      {"label":"Ask a caregiver for help making a new plan","cost":0,"preview":"Clear next step","text":"Sharing the problem can make it easier to organise.","cues":["clear"]}
-    ]
-  },
-  {"id":"gift","category":"outside","title":"A welcome surprise","situation":"A family member or caregiver unexpectedly makes time to do something {name} enjoys.","help":"Support can come from many kinds of families and trusted people.","opening":{"text":"Other people’s choices can positively influence wellbeing.","cues":["included","ready"]},
-    "choices": [
-      {"label":"Enjoy the whole afternoon together","cost":2,"preview":"Feels backed up","text":"{name} got to share {his} favourite hobby with a family member or caregiver. The two had time to finish something together.","cues":["backed"],"moment":true},
-      {"label":"Spend a short time together, then return to a goal","cost":1,"preview":"Feels included · Clear next step","text":"Enjoying a surprise and keeping a plan can both matter.","cues":["included","clear"]},
-      {"label":"Say thank you and make another plan together","cost":0,"preview":"Feels included","text":"Expressing appreciation can support relationships.","cues":["included"]}
-    ]
-  },
-  {"id":"noise","category":"outside","title":"A noisy night","situation":"Construction noise kept {name} awake. Today {he} feels tired and finds schoolwork difficult.","help":"Tiredness can have many causes. A trusted adult can help if sleep difficulties continue.","opening":{"text":"The noise was outside {name}’s control; lost sleep may affect focus.","cues":["tired","distracted"]},
-    "choices": [
-      {"label":"Keep the afternoon clear for extra rest","cost":1,"preview":"Fresh energy · Room to breathe","text":"Extra recovery time may help the body and attention.","cues":["rested","settled"]},
-      {"label":"Ask the teacher to help prioritise work","cost":0,"preview":"Clear next step","text":"A realistic learning plan can reduce pressure.","cues":["clear"]},
-      {"label":"Spend a short time with a supportive friend","cost":1,"preview":"Feels backed up · Room to breathe","text":"Connection can support feelings even when tiredness remains.","cues":["backed","settled"]}
+  noor: {
+    name: 'Noor', project: 'Fold-out mini-comic', artifact: 'comic',
+    partner: 'Ari',
+    pieces: ['Opening panel', 'Cat’s discovery', 'Wrong turn', 'Return home', 'Surprise panel', 'Fold-out cover'],
+    scenes: [
+      {
+        title: 'The last drawing game',
+        setup: 'Noor wants readers to try her fold-out comic on Saturday. Ari invites her to a drawing game that might run late.',
+        long: ['Stay for the drawing game’s last round', 'Ari likes the cat Noor draws and offers to help test her comic. The final round goes late.'],
+        short: ['Draw one round, then start the first panel', 'Noor shares a few good drawings with the group and gets the opening of her own story started.']
+      },
+      {
+        title: 'The page can wait',
+        setup: 'A school task uses up most of Noor’s evening. There are pencils and blank panels next to the bed.',
+        push: ['Keep drawing past bedtime', 'Noor puts more of the story on the page, then realises how late it is.'],
+        pace: ['Draw one panel and close the sketchbook', 'Noor makes one piece of the story and leaves the rest for another evening.'],
+        tiredPace: ['Close the sketchbook and get an early night', 'Noor tucks a pencil into the sketchbook so she can find her place tomorrow.']
+      },
+      {
+        title: 'A windy change of plans',
+        setup: 'Strong wind cancels the outdoor drawing group. Noor can sketch inside or see how her comic idea lands with Ari.',
+        build: ['Use the indoor time on the next panels', 'Noor uses the quiet afternoon to get more of the cat’s story on paper.'],
+        offer: ['Tell Ari how the fold-out story works', 'Ari wants to try unfolding it and offers to help test how it reads.'],
+        book: ['Book a reading test with Ari', 'Noor and Ari pick a time on Saturday and agree to practise once before then.']
+      },
+      {
+        title: 'Which panel comes next?',
+        setup: 'Noor knows where the cat goes next. She wonders if the fold will make the next panel obvious to a new reader.',
+        build: ['Keep the afternoon for drawing', 'Noor gets farther into the story while her supplies are laid out.'],
+        cancel: ['Give up the rehearsal and draw', 'Noor explains that she needs time to draw. Ari frees up his Saturday slot.'],
+        offer: ['Ask Ari to try reading the comic later', 'Ari is curious. They still need an exact time.'],
+        book: ['Book Ari and adjust one panel together', 'They set a Saturday time and change one panel to guide readers through the fold.'],
+        keep: ['Keep the rehearsal and improve one panel', 'Ari tries turning the fold. Noor makes one fix, and they keep their Saturday time.']
+      },
+      {
+        title: 'Everything feels unfinished',
+        setup: 'Noor wants to redraw the cat in every panel. She has one evening to decide where to spend her attention.',
+        ready: 'The story flows all the way through. Noor wants people to see the first panel before unfolding the rest.',
+        build: ['Move forward with the unfinished pieces', 'Noor leaves the earlier drawings in place and gets farther through the story.'],
+        rehearse: ['Practise handing the comic to a reader', 'Noor works out how to show someone where to begin without spoiling the fold.'],
+        invite: ['Ask Ari to book a reading test', 'Ari makes a Saturday slot and the comic stays at its current length.'],
+        book: ['Book Ari and change one panel', 'They agree on a time and Noor changes one thing Ari points out.'],
+        partner: ['Ask Ari to watch how someone opens the fold', 'They agree to let the reader turn the paper without instructions at first.']
+      },
+      {
+        title: 'Saturday comic table',
+        setup: 'A photo would show the whole comic at once. Noor can let a reader discover what happens one fold at a time.',
+        full: ['Hand over the finished fold-out', 'A visitor follows the cat, opens the last fold, and laughs at the surprise.'],
+        pair: ['Test the short story with Ari', 'Ari passes the working comic to a reader so Noor can see which way the reader turns the page.'],
+        draft: ['Show the panels that are ready', 'A visitor suggests a way to make the next panel easier to find.'],
+        idea: ['Tell someone the idea for the story', 'A visitor suggests opening with the cat spotting something unexpected.'],
+        skip: ['Keep the comic in the sketchbook', 'The comic table closes without anyone reading Noor’s story.'],
+        demoFocus: 'The reader starts at the opening panel and discovers the surprise at the end.',
+        pairFocus: 'Ari sees which edge the reader reaches for first and points it out to Noor.'
+      },
+      {
+        title: 'Eyes up from the page',
+        setup: 'Noor’s eyes feel tired after so much close-up drawing. She looks away from the page and decides when to come back to it.',
+        break: ['Put the sketchbook away for today', 'Noor takes the afternoon away from the desk and starts the next week fresh.'],
+        plan: ['Set a short drawing time for next week', 'Noor marks a short session for one panel, with time to step away afterward.']
+      }
     ]
   }
-];
-
-const PRONOUNS = {
-  he: { he: 'he', him: 'him', his: 'his' },
-  she: { he: 'she', him: 'her', his: 'her' }
 };
-
-const CHARACTERS = [
-  { id: 'ari', name: 'Ari', pronoun: 'he', intro: 'Turns everyday sounds into music.', opening: 'curious', artifact: 'track', project: 'A three-part track',
-    stages: [
-      ['Collect sounds', 'Record a few sounds', 'Record the whole sound bank', 'A sound bank takes shape.'],
-      ['Make the mix', 'Test one transition', 'Try the full mix', 'The pieces sound like a track.'],
-      ['Play it through', 'Edit one ending', 'Finish the track', 'Ari can play the complete track.']
-    ] },
-  { id: 'sam', name: 'Sam', pronoun: 'he', intro: 'Wants to show how things work.', opening: 'learning', artifact: 'exhibit', project: 'A tabletop exhibit',
-    stages: [
-      ['Build the model', 'Make one part', 'Build the whole model', 'The first pieces of the water wheel fit.'],
-      ['Test the wheel', 'Test one part', 'Run a full test', 'The wheel turns. Sam can see what to adjust.'],
-      ['Set up the exhibit', 'Make one display card', 'Set up the whole exhibit', 'The water-wheel exhibit is ready to explore.']
-    ] },
-  { id: 'mika', name: 'Mika', pronoun: 'she', intro: 'New at school. Loves a good puzzle.', opening: 'curious', artifact: 'puzzle', project: 'A puzzle for lunch',
-    stages: [
-      ['Make the pieces', 'Shape one piece', 'Make the whole set', 'The puzzle’s pattern is taking shape.'],
-      ['Try the puzzle', 'Check one clue', 'Test the full puzzle', 'The puzzle fits together, with a surprise in the middle.'],
-      ['Get it ready to share', 'Write a short clue', 'Finish the puzzle pack', 'Mika has a puzzle ready to take to lunch.']
-    ] },
-  { id: 'jay', name: 'Jay', pronoun: 'she', intro: 'Invents games to play together.', opening: 'clear', artifact: 'level', project: 'A co-op game level',
-    stages: [
-      ['Map the islands', 'Build one island', 'Map the whole level', 'A route now connects the islands.'],
-      ['Test the route', 'Check one jump', 'Test the whole route', 'Jay worked out where two players can help each other.'],
-      ['Pack the level', 'Tweak one challenge', 'Finish the level', 'The co-op route is ready for two players.']
-    ] },
-  { id: 'noor', name: 'Noor', pronoun: 'she', intro: 'Draws stories about small adventures.', opening: 'settled', artifact: 'comic', project: 'A fold-out mini-comic',
-    stages: [
-      ['Sketch the story', 'Sketch one scene', 'Sketch the whole story', 'The story of a curious cat has a beginning.'],
-      ['Try the panels', 'Try one panel', 'Try the whole layout', 'The panels now read in a clear order.'],
-      ['Finish the fold', 'Finish one panel', 'Finish the mini-comic', 'The little comic can unfold from start to finish.']
-    ] }
-];
-
-function characterText(text, person) {
-  return text.replace(/\{(name|he|him|his)\}/gi, (_, token) => {
-    const word = token.toLowerCase();
-    if (word === 'name') return person.name;
-    const pronoun = PRONOUNS[person.pronoun][word];
-    return word === token ? pronoun : pronoun[0].toUpperCase() + pronoun.slice(1);
-  });
-}
-
-const CATEGORIES = {
-  opportunity: 'Opportunity', routine: 'Everyday life', body: 'Growing and changing',
-  relationship: 'Relationships', emotion: 'Feelings and thinking', media: 'Media and influence',
-  outside: 'Life happens', custom: 'Your test deck'
-};
-
-const WEEKEND_CARDS = new Set([
-  'invite', 'club', 'team', 'library',
-  'home', 'screens', 'practice',
-  'growth', 'cramps',
-  'friend', 'message', 'privacy', 'borrow', 'peer', 'repair',
-  'loss', 'anger', 'overload', 'identity',
-  'claim', 'filter', 'trend',
-  'rain', 'move', 'ill', 'schedule', 'gift'
-]);
-
-const ACTIVITIES = {
-  recover: { label: 'Take a quiet break', preview: 'Leave room to recover', text: 'After a quiet break, {name} has more energy and time to think.', cues: ['settled'], tomorrow: { text: 'The extra rest helped {name} start the day with more energy.', cues: ['rested'] } },
-  prepare: { label: 'Set up for tomorrow', preview: 'Give tomorrow a clear starting point', text: '{name} put what {he} needs within reach.', cues: [], tomorrow: { text: 'Everything is ready. It’s easier to pick up the plan.', cues: ['clear'] } },
-  connect: { label: 'Spend time with a friend', preview: 'Share time and see what comes up', text: 'A friend offers to try the project with {name}.', cues: ['backed'] },
-  move: { label: 'Move for fun', preview: 'Choose movement that feels comfortable', text: '{name} chose a way to move that {he} enjoys. Now {he} has more energy.', cues: ['rested', 'settled'] },
-  create: { label: 'Make something for fun', preview: 'Follow an idea for a while', text: 'Trying out an idea makes {name} curious to try more.', cues: ['curious'] },
-  reflect: { label: 'Slow down and think it through', preview: 'Give your thoughts some space', text: 'With a little space to think, {name} sees one useful next step.', cues: ['clear'] },
-  play: { label: 'Play a quick game together', preview: 'Do something just for fun', text: 'A few good rounds give everyone a moment to laugh together.', cues: ['included', 'ready'] },
-  showcase: { label: 'Bring a piece to the open table', preview: 'Show an idea or try a draft with someone', text: 'A visitor tried a piece of the project. The visitor asked a question that gave {name} a new idea.', cues: ['included', 'learning'], moment: true },
-  outside: { label: 'Find a change of scene', preview: 'Take a break somewhere comfortable', text: 'A change of scene gives {name} a chance to relax.', cues: ['settled', 'comfortable'] }
-};
-
-const LEISURE = {
-  opportunity: ['play', 'prepare'], routine: ['recover', 'create'], body: ['recover', 'reflect'],
-  relationship: ['connect', 'outside'], emotion: ['reflect', 'move'], media: ['create', 'connect'],
-  outside: ['prepare', 'outside'], custom: ['reflect', 'play']
-};
-
-const CUSTOM_PATTERNS = {
-  recover: ['Take time to reset', '{name} took a moment to settle down.', 'settled'],
-  connect: ['Make time with someone', 'Spending time together helped {name} feel included.', 'included'],
-  prepare: ['Make a small plan', '{name} worked out one step to try.', 'clear'],
-  create: ['Try a different idea', '{name} felt curious about what {he} might make.', 'curious'],
-  space: ['Keep the afternoon open', '{name} left space for other plans.', null]
-};
-
-const REFLECTION = [
-  'Describe a decision that affected two areas of wellbeing. How were those areas connected?',
-  'What happened that {name} could not control? What did {he} do next?',
-  'What would you try differently next time, and why?'
-];
-
-const SUPPORT = [
-  'A teacher, school counsellor, nurse, caregiver or another trusted adult can help with safety, practical needs, information or listening.',
-  'If someone cannot help, you can ask another trusted adult. You can ask privately.',
-  'Meals, water, ordinary rest, toilets, washing, period supplies and medical care are available without spending spare time.'
-];

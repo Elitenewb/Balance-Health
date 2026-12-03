@@ -24,6 +24,7 @@ const WEEK_STORIES = {
       brief: ['Show someone how to start the first island', 'Jay lets a visitor pick up the controller first. Their question gives her one clear instruction to put by the controls.']
     },
     ending: {
+      headlines: { 'full-demo': 'They made it across.', 'starter-demo': 'One island was enough.', stalled: 'The bridge dropped.' },
       full: 'Both visitors cross the second bridge. One waits by the switch while the other catches up, and they reach the finish together.',
       starter: 'The two visitors work out how to cross the first island together. They ask to swap controllers and try it again.',
       fullStall: 'The second island looks ready. Player One hits the switch and the bridge drops before Player Two gets across.',
@@ -56,6 +57,7 @@ const WEEK_STORIES = {
       brief: ['Leave a note about the first sound', 'Ari writes a short note about the gate that makes the first clicking sound.']
     },
     ending: {
+      headlines: { 'full-demo': 'The beat carried.', 'starter-demo': 'They asked for another listen.', stalled: 'Then the bass vanished.' },
       full: 'The beat fills the hall, then the bass carries the quiet part. A visitor taps the rhythm all the way through.',
       starter: 'A visitor hears the gate click, follows the opening beat, and asks to hear it a second time.',
       fullStall: 'When the quiet section starts, the bass drops out on the big speaker. Someone asks if the track has stopped.',
@@ -92,6 +94,7 @@ const WEEK_STORIES = {
       brief: ['Mark where a visitor can turn the wheel', 'Sam marks a safe place for a visitor to turn the wheel with one finger.']
     },
     ending: {
+      headlines: { 'full-demo': 'The wheel turned.', 'starter-demo': 'They got it spinning.', stalled: 'The wheel stayed still.' },
       full: 'A visitor pours water. It reaches the paddles in a steady stream and the wheel turns on its own.',
       starter: 'A visitor puts a finger on a paddle, turns the wheel, and watches the axle move with it.',
       fullStall: 'Water leaks into the tray at the join. A trickle reaches the wheel, but it stays still.',
@@ -127,6 +130,7 @@ const WEEK_STORIES = {
       brief: ['Write where a new solver should begin', 'Mika works out one clear instruction she can give without spoiling a clue.']
     },
     ending: {
+      headlines: { 'full-demo': 'They found the hidden piece.', 'starter-demo': 'The first clue clicked.', stalled: 'They opened an empty envelope.' },
       full: 'A visitor follows the opening clue, chooses the right envelope, and grins when they turn over the hidden piece.',
       starter: 'A visitor reads the first clue and reaches straight for the right piece.',
       fullStall: 'The solver has an answer that fits the riddle, but it leads to an empty envelope. The game stops there.',
@@ -159,6 +163,7 @@ const WEEK_STORIES = {
       brief: ['Write a title the reader can see when it’s closed', 'Noor gives readers a title on the front without showing them the answer to the story.']
     },
     ending: {
+      headlines: { 'full-demo': 'The last fold got a laugh.', 'starter-demo': 'They read it to the end.', stalled: 'They opened the ending first.' },
       full: 'A visitor follows the cat through the short story, opens the extra flap, and laughs at the surprise.',
       starter: 'A visitor finds the opening, follows the cat home, and closes the little comic smiling.',
       fullStall: 'The visitor pulls the loose flap first and sees the surprise before they meet the cat.',

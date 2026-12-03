@@ -16,7 +16,7 @@ Then open [the local game](http://127.0.0.1:8765/). To host the game as a static
 
 Start with Jay’s co-op level or choose Ari, Sam, Mika, or Noor. Read the scene and make one decision a day. People and places have different schedules. Adding something to the project, testing whether it works, and keeping an appointment can take the same afternoon. If you agree on a new time before the appointment, the game follows the new plan.
 
-By Friday, either check the starter and confirm your partner or sign up solo on the stated day and get the full version working. The host gives your table to the waiting list if both routes fall through. At the showcase you get one attempt. A stalled demo ends your turn at the table. The recap shows the week’s outcome and what happened to your promise. Replay to try a different plan on the same week.
+By Friday, either check the starter and confirm your partner or sign up solo on the stated day and get the full version working. The host gives your table to the waiting list if both routes fall through. At the showcase you get one attempt. A stalled demo ends your turn at the table. The ending screen shows what happened and offers a replay or a recap of the choices that led there.
 
 Trusted-adult support is available from Help. The recap includes a decision journal and reflection prompts.
 
@@ -34,6 +34,13 @@ Before using the game in class, try it on a representative device. Watch for stu
 - Update the shared asset version in `index.html` when releasing HTML, JavaScript, or CSS changes.
 
 The low-poly WebP illustrations were created with ImageGen. The MP3s were generated locally using synthesized oscillators and shaped noise.
+
+<details>
+<summary>ImageGen prompt for the empty showcase table</summary>
+
+> Create a landscape 4:3 game ending illustration, no text. A single empty folding presentation table and one tucked chair in an otherwise dark school showcase hall, seen from a slightly elevated front three-quarter angle. A small blank violet paper name card has been laid face down at the near corner. A sharp cool lavender overhead spotlight catches the empty tabletop. Deep navy-black backdrop and floor, restrained lavender and copper highlights, no people, no project or display equipment, no letters, numbers, signage or watermarks. Original stylized low-poly 3D, clean deliberate geometric facets, punchy studio key light and hard-edged shadows, like an indie browser game's other angular cobalt and violet 3D objects. The entire table remains in the central 75 percent so the image can crop toward square on a phone. Mood is quiet and final, suitable for a Grade 5 game. Compose as a self-contained illustration, not a UI mockup.
+
+</details>
 
 ## Educational sources
 

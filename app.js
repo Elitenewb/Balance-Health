@@ -95,12 +95,12 @@ function help() {
     <h3>Talk to a trusted adult</h3>
     <p>A teacher, school counsellor, nurse, caregiver or another trusted adult can listen and help. You can ask privately and try another trusted adult if you still need help.</p>
     <p>Meals, water, rest, toilets and medical care are always available in the story.</p>
-    ${run && run.phase !== 'summary' && screen === 'week' ? `<details><summary>Ask in the story</summary><p>A trusted adult listens to ${escapeText(run.person.name)} and helps think through the next step. You can still make today’s choice.</p></details>` : ''}
+    ${run && !run.showcase && screen === 'week' ? `<details><summary>Ask in the story</summary><p>A trusted adult listens to ${escapeText(run.person.name)} and helps think through the next step. You can still make today’s choice.</p></details>` : ''}
   </div>`);
 }
 
 function home() {
-  const continuation = run ? button(run.phase === 'summary' ? 'See your last result' : 'Continue your week', 'resume', 'primary') : '';
+  const continuation = run ? button(run.showcase ? 'See your last result' : 'Continue your week', 'resume', 'primary') : '';
   return `<section class="home-hero readable">
     ${art('cover', 'home-image', true)}
     <div class="home-copy"><h1 tabindex="-1">Make it to<br><em>Saturday.</em></h1>
@@ -119,9 +119,8 @@ function home() {
 function dayRail() {
   return `<ol class="week-days" aria-label="Week progress">${WeekGame.days.map((day, index) => {
     const showcase = index === WeekGame.showcaseDay;
-    const lost = showcase && run.showcase?.kind === 'lost-slot';
-    return `<li ${index === run.day ? 'aria-current="step"' : ''} class="${index < run.day ? 'past-day' : ''}${showcase ? ' target-day' : ''}${lost ? ' slot-lost' : ''}">
-      <span class="visually-hidden">${day}${lost ? ' table lost' : showcase ? ' showcase' : ''}</span><span aria-hidden="true">${day.slice(0, 3)}</span>${lost ? '<b aria-hidden="true">×</b>' : '<i aria-hidden="true"></i>'}
+    return `<li ${index === run.day ? 'aria-current="step"' : ''} class="${index < run.day ? 'past-day' : ''}${showcase ? ' target-day' : ''}">
+      <span class="visually-hidden">${day}${showcase ? ' showcase' : ''}</span><span aria-hidden="true">${day.slice(0, 3)}</span><i aria-hidden="true"></i>
     </li>`;
   }).join('')}</ol>`;
 }
@@ -150,8 +149,6 @@ function projectBoard(view) {
 
 function tableStatus(view) {
   const { paired, solo } = view.admission;
-  if (view.showcase?.kind === 'lost-slot') return '<h3>Table given away</h3>';
-  if (view.showcase?.kind === 'stalled') return '<h3>Demo ended</h3>';
   if (paired || solo) return `<h3>Table secured</h3><p>${paired ? `Run it with ${escapeText(run.person.partner)}.` : 'Your solo demo is ready.'}</p>`;
   const signupClosed = run.day > run.person.soloSignupDay || (run.day === run.person.soloSignupDay && run.phase === 'result');
   const signup = run.soloReserved ? 'Solo reserved · full demo needed' : signupClosed ?
@@ -170,23 +167,13 @@ function outcomes(view) {
   </div>`;
 }
 
-function showcaseArt(view) {
-  return `<div class="showcase-art ${view.showcase.kind}">${art(run.person.artifact, '', true)}</div>`;
-}
-
-function resultView(view) {
-  const { result } = view;
-  const finished = Boolean(view.showcase);
-  const gaveUpTable = view.showcase?.kind === 'lost-slot';
-  const next = finished ? 'See your week' : `Start ${WeekGame.days[run.day + 1]}`;
-  return `<section class="week-result${finished && !view.showcase.won ? ' week-lost' : ''}" aria-labelledby="result-title">
-    <h2 id="result-title" tabindex="-1">${escapeText(finished ? view.showcase.won ? 'Week won' : 'Week lost' : result.label)}</h2>
-    ${finished && !gaveUpTable ? showcaseArt(view) : ''}
-    ${!finished || gaveUpTable ? `<p class="result-story">${escapeText(result.text)}</p>
-      ${result.consequence ? `<p class="consequence">${escapeText(result.consequence)}</p>` : ''}` : ''}
-    ${finished ? outcomes(view) : ''}
+function resultView(result) {
+  return `<section class="week-result" aria-labelledby="result-title">
+    <h2 id="result-title" tabindex="-1">${escapeText(result.label)}</h2>
+    <p class="result-story">${escapeText(result.text)}</p>
+    ${result.consequence ? `<p class="consequence">${escapeText(result.consequence)}</p>` : ''}
   </section>
-  <div class="next-row">${button(`${next} →`, 'move:next', 'primary')}</div>`;
+  <div class="next-row">${button(`Start ${WeekGame.days[run.day + 1]} →`, 'move:next', 'primary')}</div>`;
 }
 
 function choicesView(view) {
@@ -198,12 +185,11 @@ function choicesView(view) {
 
 function weekView() {
   const view = WeekGame.view(run);
-  const showingProject = run.day === WeekGame.showcaseDay && view.result;
   return `${dayRail()}
   <div class="week-layout">
     <section class="week-scene readable" aria-labelledby="scene-title">
-      <header class="scene-intro${showingProject ? ' without-picture' : ''}">
-        ${showingProject ? '' : art(view.scene.art, 'scene-picture', true)}
+      <header class="scene-intro">
+        ${art(view.scene.art, 'scene-picture', true)}
         <div class="scene-heading"><p class="scene-day">${WeekGame.days[run.day]} <span>·</span> ${escapeText(run.person.name)}</p>
           <h1 id="scene-title" tabindex="-1">${escapeText(view.scene.title)}</h1></div>
         <div class="scene-words"><p>${escapeText(view.setup)}</p>
@@ -211,12 +197,40 @@ function weekView() {
       </header>
       <div class="scene-actions">
         ${!view.result && (run.day === 0 || run.day === WeekGame.showcaseDay - 1) ? `<div class="table-notice">${tableStatus(view)}</div>` : ''}
-        ${view.result ? resultView(view) : choicesView(view)}
+        ${view.result ? resultView(view.result) : choicesView(view)}
         <button type="button" class="jump-to-project" data-action="project">See your project and promise <span aria-hidden="true">↓</span></button>
       </div>
     </section>
     ${projectBoard(view)}
   </div>`;
+}
+
+const endingScenes = {
+  'full-demo': 'Full demo',
+  'starter-demo': 'Smaller demo',
+  stalled: 'Saturday showcase',
+  'lost-slot': 'Friday deadline'
+};
+
+function endingView() {
+  const { showcase, promise } = WeekGame.view(run);
+  const { kind, won } = showcase;
+  const lostTable = kind === 'lost-slot';
+  const replay = button(won ? 'Play this week again' : 'Try this week again', `start:${run.person.id}`, won ? 'secondary' : 'primary');
+  const readRecap = button('See what led here', 'move:next', won ? 'primary' : 'secondary');
+  return `<section class="ending-screen readable ${kind}" aria-labelledby="ending-title">
+    <div class="ending-copy">
+      <p class="ending-status"><strong>${won ? 'Week won' : 'Week lost'}</strong><span aria-hidden="true">·</span>
+        ${endingScenes[kind]}</p>
+      <h1 id="ending-title" tabindex="-1">${lostTable ? 'You lost your table.' : escapeText(run.person.ending.headlines[kind])}</h1>
+      <p class="ending-story">${escapeText(showcase.text)}</p>
+    </div>
+    <div class="ending-visual" aria-hidden="true">
+      ${art(lostTable ? 'empty-table' : run.person.artifact, '', true)}
+    </div>
+    <div class="ending-promise"><h2>${escapeText(promise.label)}</h2><p>${escapeText(promise.detail)}</p></div>
+    <div class="ending-actions">${won ? readRecap + replay : replay + readRecap}</div>
+  </section>`;
 }
 
 function recapPoints() {
@@ -266,7 +280,7 @@ function recap() {
 }
 
 function render(focus = '') {
-  app.innerHTML = screen === 'home' ? home() : run.phase === 'summary' ? recap() : weekView();
+  app.innerHTML = screen === 'home' ? home() : run.phase === 'summary' ? recap() : run.showcase ? endingView() : weekView();
   if (!storageAvailable) app.insertAdjacentHTML('afterbegin', '<p class="storage-message">Saving is unavailable. Keep this tab open to continue your week.</p>');
   soundButton.textContent = sound ? 'Sound on' : 'Sound off';
   soundButton.setAttribute('aria-pressed', String(sound));
@@ -282,8 +296,8 @@ function render(focus = '') {
 
 function startWeek(id) {
   const next = WeekGame.start(id);
-  if (!next || (run && run.phase !== 'summary' && !window.confirm('Start another week and replace this unfinished run?'))) return;
-  if (run?.phase === 'summary') prior.set(run.person.id, run);
+  if (!next || (run && !run.showcase && !window.confirm('Start another week and replace this unfinished run?'))) return;
+  if (run?.showcase) prior.set(run.person.id, run.phase === 'summary' ? run : WeekGame.step(run, 'next'));
   speech?.cancel();
   run = next;
   screen = 'week';
@@ -298,10 +312,12 @@ function move(choice) {
   speech?.cancel();
   run = next;
   save();
-  render(choice === 'next' ? 'page' : 'result');
-  if (choice === 'next') playSound(run.phase === 'summary' ? 'finish' : 'turn');
-  else if (run.showcase?.kind.endsWith('demo')) playSound(run.person.artifact);
-  else playSound('flip');
+  render(choice === 'next' || run.showcase ? 'page' : 'result');
+  if (choice === 'next') {
+    if (run.phase !== 'summary') playSound('turn');
+  } else if (run.showcase) {
+    playSound({ 'full-demo': 'finish', 'starter-demo': run.person.artifact }[run.showcase.kind] ?? 'spend');
+  } else playSound('flip');
 }
 
 document.addEventListener('click', event => {

@@ -128,9 +128,18 @@ main { max-width: var(--content); min-height: 70vh; margin: 0 auto; padding: 23p
 .week-choice:hover { border-color: #a8aaff; background: #303861; }
 .choice-content { display: grid; gap: 3px; }
 .choice-content strong { font-size: clamp(1.02rem, 2.3vw, 1.16rem); line-height: 1.25; letter-spacing: -.017em; }
-.week-result { display: grid; gap: 9px; padding: 13px 16px; background: #222743; border: 1px solid #565d85; border-radius: 8px; }
+.week-result {
+  display: grid;
+  gap: 9px;
+  padding: 13px 16px;
+  color: var(--ink);
+  background: #6ca8ff;
+  border: 1px solid #a0c4ff;
+  border-radius: 8px;
+}
 .week-result h2 { font-size: clamp(1.26rem, 2.8vw, 1.6rem); }
-.result-story { color: var(--text); font-size: clamp(1.1rem, 2.3vw, 1.3rem); }
+.week-result p { color: inherit; }
+.result-story { font-size: clamp(1.1rem, 2.3vw, 1.3rem); }
 .next-row { display: flex; justify-content: flex-end; margin-top: 13px; }
 
 .project-board { padding: clamp(13px, 2vw, 20px); }
@@ -154,7 +163,7 @@ main { max-width: var(--content); min-height: 70vh; margin: 0 auto; padding: 23p
 .goal-step.started { border-color: #a094c8; }
 .goal-step.ready { border-color: #708052; background: #212938; }
 .goal-step.ready .goal-status { color: var(--lime); }
-.goal-reopened, .arrival-note { border-left: 2px solid var(--peach); padding-left: 10px; font-size: .95rem; }
+.goal-reopened, .arrival-note { border-left: 2px solid currentColor; padding-left: 10px; font-size: .95rem; }
 .arrival-note { margin-bottom: 12px; border-color: var(--lilac); }
 
 .week-ending-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }

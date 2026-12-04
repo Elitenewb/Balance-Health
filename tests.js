@@ -284,10 +284,11 @@ const blockedStorage = bootGame({
 assert.match(blockedStorage.app.notice, /Saving is unavailable/);
 assert.equal(blockedStorage.readAloud.hidden, true);
 blockedStorage.action('start:jay');
+assert.match(blockedStorage.app.innerHTML, /<aside id="project-board"[\s\S]*?GOALS:[\s\S]*?<ul class="goal-steps">/);
 assert.match(blockedStorage.app.innerHTML, /0 of 2 ready/);
 blockedStorage.action('move:sign-off');
 blockedStorage.action('move:next');
-assert.match(blockedStorage.app.innerHTML, /The early club/);
+assert.match(blockedStorage.app.innerHTML, /assets\/art\/decisions\/jay-2\.webp/);
 
 const migrated = bootGame({
   getItem: key => key === 'balance-v8' ? JSON.stringify({
@@ -314,6 +315,7 @@ for (const move of jayMissed.moves.slice(0, -1)) live.action(`move:${move}`);
 assert.match(live.app.innerHTML, /class="ending-screen goal-missed"[\s\S]*class="recap-card"/);
 assert.match(live.app.innerHTML, /class="retry-feedback"/);
 assert.match(live.app.innerHTML, /wellbeing\/\w+\.png/);
+assert.doesNotMatch(live.app.innerHTML, /Healthy, balanced week complete!/);
 assert.doesNotMatch(live.app.innerHTML, /data-action="move:next"/);
 const reloaded = bootGame(storage);
 assert.match(reloaded.app.innerHTML, /How things changed/);
@@ -322,6 +324,7 @@ assert.equal(castStatus(reloaded, 'ari'), true);
 reloaded.action('start:jay');
 for (const move of play(...wins[0]).moves.slice(0, -1)) reloaded.action(`move:${move}`);
 assert.match(reloaded.app.innerHTML, /class="ending-screen goal-met"[\s\S]*class="recap-card"/);
+assert.match(reloaded.app.innerHTML, /id="ending-success"[\s\S]*?Healthy, balanced week complete!/);
 assert.match(reloaded.app.innerHTML, /Last try · Saturday plan missed/);
 assert.match(reloaded.app.innerHTML, /Next character[\s\S]*Play Ari’s week/);
 const afterWin = bootGame(storage);

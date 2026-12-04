@@ -145,6 +145,7 @@ main { max-width: var(--content); min-height: 70vh; margin: 0 auto; padding: 23p
 .project-board { padding: clamp(13px, 2vw, 20px); }
 .project-board > h2 { font-size: clamp(1.25rem, 2vw, 1.55rem); line-height: 1.16; }
 .project-board > h2:focus-visible { outline: 2px solid var(--lime); outline-offset: 5px; border-radius: 3px; }
+.goal-kicker { display: block; margin-bottom: 7px; color: var(--lilac); font: 750 .88rem/1.2 var(--mono); letter-spacing: .04em; }
 .goal-count { margin-top: 5px; color: var(--lilac); font-size: .94rem; font-weight: 650; }
 .goal-steps { display: grid; gap: 8px; padding: 0; margin-top: 13px; list-style: none; }
 .goal-step {
@@ -207,6 +208,27 @@ main { max-width: var(--content); min-height: 70vh; margin: 0 auto; padding: 23p
 .ending-copy { grid-area: copy; }
 .ending-status { display: flex; flex-wrap: wrap; gap: 3px 9px; font: 650 .81rem/1.4 var(--mono); }
 .ending-status strong, .ending-status span { color: var(--ending-accent); }
+.ending-success {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: var(--ending-accent);
+  color: var(--ink);
+  font-weight: 800;
+  line-height: 1.25;
+}
+.ending-success span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.4em;
+  height: 1.4em;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--ending-accent);
+}
 .ending-copy h1 {
   max-width: 13ch;
   margin: 9px 0 13px;

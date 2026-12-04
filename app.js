@@ -144,7 +144,10 @@ function dayRail() {
 function goalBoard(view) {
   const ready = view.checks.filter(check => check.complete).length;
   return `<aside id="project-board" class="project-board" aria-labelledby="project-title">
-    <h2 id="project-title" tabindex="-1">${escapeText(run.person.goal)}</h2>
+    <h2 id="project-title" tabindex="-1">
+      <span class="goal-kicker">GOALS:</span>
+      ${escapeText(run.person.goal)}
+    </h2>
     <p class="goal-count">${ready} of ${view.checks.length} ready</p>
     <ul class="goal-steps">${view.checks.map(check => `<li class="goal-step${check.complete ? ' ready' : check.status === 'In progress' ? ' started' : ''}">
       ${art(check.art, 'goal-picture')}
@@ -218,8 +221,9 @@ function endingView() {
   return `<div class="readable"><div class="week-ending-layout${nextCharacter ? ' has-next-character' : ''}">
   <section class="ending-screen ${won ? 'goal-met' : 'goal-missed'}" aria-labelledby="ending-title">
     <div class="ending-copy">
-      <p class="ending-status"><strong>${escapeText(outcome.label)}</strong><span aria-hidden="true">·</span> Saturday</p>
-      <h1 id="ending-title" tabindex="-1">${escapeText(outcome.title)}</h1>
+      ${won ? `<p id="ending-success" class="ending-success"><span aria-hidden="true">✓</span> Healthy, balanced week complete!</p>`
+        : `<p class="ending-status"><strong>${escapeText(outcome.label)}</strong><span aria-hidden="true">·</span> Saturday</p>`}
+      <h1 id="ending-title" tabindex="-1"${won ? ' aria-describedby="ending-success"' : ''}>${escapeText(outcome.title)}</h1>
       <p class="ending-goal">${escapeText(run.person.goal)}</p>
       <p class="ending-story">${escapeText(run.turns.at(-1).text)}</p>
       ${missedPlan(outcome)}
@@ -256,7 +260,7 @@ function recap() {
   </section>
   <section class="review-panel" aria-label="Review the week">
     <details class="week-detail"><summary>Read the decision journal</summary>${turnList(run.turns)}</details>
-    <details class="week-detail"><summary>Explain the links</summary><p class="reflection-prompt">How did the first change lead to the next two? What could ${escapeText(person.name)} try next time, and why?</p>
+    <details class="week-detail"><summary>Explain the links</summary><p class="reflection-prompt">Look back at the first three changes. How did the first one set off the next two? If you were ${escapeText(person.name)}, what would you try next time, and why?</p>
       <p>Try “Because ___, ___ changed. That made ___ easier or harder. Next time, ${escapeText(person.name)} could ___ because ___.”</p></details>
   </section>`;
 }

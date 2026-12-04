@@ -1,6 +1,6 @@
 # BALANCE
 
-BALANCE is a life-management game for Grade 5. Get a project ready for Saturday while following through on a promise to someone else.
+BALANCE is a life-management game for Grade 5. Make a choice each day and see how sleep, feelings, thinking, and other people can change what happens next.
 
 ## Run the game
 
@@ -14,23 +14,33 @@ Then open [the local game](http://127.0.0.1:8765/). To host the game as a static
 
 ## Play and compare
 
-Start with Jay’s co-op level. Win a week to unlock the next character, in the order Jay, Ari, Sam, Mika, and Noor. A smaller demo win counts. Each decision has an illustration of the situation before you act. Adding something to the project, testing whether it works, and keeping an appointment can take the same afternoon. If you agree on a new time before the appointment, the game follows the new plan.
+Start with Jay. Each character is trying to do one thing that matters to them on Saturday. Reach their goal to unlock the next character, in the order Jay, Ari, Sam, Mika, and Noor. Each decision has an illustration of the situation before you act.
 
-By Friday, either check the starter and confirm your partner or sign up solo on the stated day and get the full version working. The host gives your table to the waiting list if both routes fall through. At the showcase you get one attempt. A stalled demo ends your turn at the table. The ending screen shows what happened and offers a replay or a recap of the choices that led there.
+Some choices take away one chance and leave another way forward. Other changes come from outside the character’s control. By the end of Friday, the goal panel shows which parts of the Saturday plan are ready. Even when the goal is out of reach, the character can choose how to respond. The recap shows what happened and how connected factors contributed to it.
 
 Trusted-adult support is available from Help. The recap includes a decision journal and reflection prompts.
 
 ## Classroom use
 
-“Start with Jay. Before you choose on a day when two plans overlap, tell me which you’d give up and why.” After the showcase, ask students to explain what someone could do with their project, what happened to their promise, and which earlier decision changed either result. Try a replay with a different plan.
+“Start with Jay. Say what each choice would do and what it might change later.” After a run, ask students to explain three linked wellbeing factors from the recap and justify one strategy they would try in the same fictional situation. For example, a late night can leave Ari tired, missing practice can make him worry, and asking a teacher can give him a different place to practise. Assess the explanation and the reason for the strategy. The fictional goal sets the stakes for play.
 
-Before using the game in class, try it on a representative device. Watch for students who can explain their choice in advance and find a way to change what happens on a replay.
+Pilot on school devices with Grade 5 students, including students developing English. Ask students to restate the options before they choose and explain the actual links afterward. Aim for a five-minute launch and a 10–15-minute week. Classroom comprehension and timing still need to be measured.
+
+### What each scene practises
+
+| Week | Monday | Tuesday | Wednesday | Thursday | Friday | Saturday |
+| --- | --- | --- | --- | --- | --- | --- |
+| Jay | Sleep and time with friends | Tiredness, planning, asking for help | Adapting when rain changes a shared space | Taking turns or following through | Prioritising when two things still need doing | Enjoying shared play or making another plan |
+| Ari | Sleep and creative interests | Focus, worry, and finding a place to practise | Support when the usual room is unavailable | Taking a break, practising, or talking to a friend | Choosing a smaller task or confirming a time | Sharing music or adapting after a missed plan |
+| Sam | Noticing body changes and seeking a comfortable fit | Using support to prepare for an activity | Finding another way to build after a tap breaks | Making space for a friend’s needs and your own | Prioritising materials or time together | Sharing responsibility or keeping a next step |
+| Mika | Asking for feedback after uncertainty | Choosing how much to tell a friend | Adjusting when lunch is cut short | Asking for a fresh point of view or agreeing on a time | Checking one word or making a plan together | Taking turns or trying again another time |
+| Noor | Choosing to create or ask for feedback | Confidence, uncertainty, and getting a reader | Adapting to a crowded room | Asking permission and setting a boundary | Choosing what to share or when to meet | Sharing on agreed terms or keeping work private |
 
 ## Implementation and checks
 
 - `content.js` holds five authored weeks, their opportunities, and the different outcomes. `engine.js` derives choices and results from a versioned choice history.
-- `app.js` saves the current run, character unlocks, the most recent previous run per character, and sound preferences under `balance-v7`. A previous save can count toward unlocks when it shows wins in order starting with Jay.
-- Run `node tests.js` to enumerate every weekday path, test the showcase choices and commitment outcomes, and check replay at each step.
+- `app.js` saves the current run, character unlocks, the most recent previous run per character, and sound preferences under `balance-v8`. The redesigned stories start with new runs. Sound preferences carry forward.
+- Run `node tests.js` to enumerate decision screens and complete branches, check recoveries and missed goals, replay each turn, and verify that every route has a traceable three-factor connection.
 - Update the shared asset version in `index.html` when releasing HTML, JavaScript, or CSS changes.
 
 The low-poly WebP illustrations were created with ImageGen. The MP3s were generated locally using synthesized oscillators and shaped noise.

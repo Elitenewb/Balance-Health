@@ -1,16 +1,27 @@
-/* Replay the decisions to recover the week, including the links shown in its recap. */
+/* Recover the week by replaying its decisions and the consequences they set in motion. */
 const WeekGame = (() => {
-  const version = 7;
+  const version = 8;
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const goalDay = days.length - 1;
   const cast = Object.entries(WEEK_STORIES).map(([id, story]) => ({ id, ...story }));
   const areas = { body: 'Physical', thinking: 'Cognitive', feeling: 'Emotional', people: 'Social' };
 
+  function selectScene(person, day, facts) {
+    const base = person.scenes[day];
+    const route = base.routes.find(variant => variant.when(facts));
+    const setup = route?.setup ?? base.setup;
+    return {
+      ...base, id: `${person.id}-${day + 1}:${route?.id ?? 'main'}`,
+      title: route?.title ?? base.title,
+      setup: typeof setup === 'function' ? setup(facts) : setup
+    };
+  }
+
   function start(id) {
     const person = cast.find(character => character.id === id);
     return person ? {
-      person, day: 0, phase: 'choice', facts: {},
-      evidence: [], turns: [], moves: [], outcome: null
+      person, day: 0, phase: 'choice', facts: {}, scene: selectScene(person, 0, {}),
+      evidence: [], arrival: [], turns: [], moves: [], outcome: null
     } : null;
   }
 
@@ -26,19 +37,17 @@ const WeekGame = (() => {
     return cast.slice(0, clearedCount + 1).some(person => person.id === id);
   }
 
-  function goalChecks(state) {
-    return state.person.checks.map(check => ({ ...check, complete: state.facts[check.fact] === true }));
-  }
-
-  function goalReady(state) {
-    return goalChecks(state).every(check => check.complete);
+  function goalChecks(person, facts, ended = false) {
+    return person.goals.map(goal => {
+      const complete = facts[goal.fact] === true;
+      const status = complete ? 'Ready' : ended ? 'Missed' : facts[goal.fact] === 'started' ? 'In progress' : 'To do';
+      return { ...goal, status, complete };
+    });
   }
 
   function options(state) {
     if (state.phase !== 'choice') return [];
-    const scene = state.person.scenes[state.day];
-    const ready = goalReady(state);
-    return scene.choices.filter(choice => !choice.when || choice.when(state.facts, ready));
+    return state.scene.choices.filter(choice => !choice.when || choice.when(state.facts));
   }
 
   function addEvidence(previous, notes, day) {
@@ -53,18 +62,24 @@ const WeekGame = (() => {
   function nextDay(state, moves) {
     if (state.outcome) return { ...state, phase: 'summary', moves };
     const day = state.day + 1;
-    const morning = state.person.morning;
-    const evidence = day === 1 ? addEvidence(state.evidence, state.facts[morning.fact] ? morning.changed : morning.ordinary, day) : state.evidence;
-    return { ...state, day, phase: 'choice', moves, evidence };
+    const lastTurn = state.turns.at(-1);
+    const evidence = addEvidence(state.evidence, lastTurn.tomorrow, day);
+    return {
+      ...state, day, phase: 'choice', moves, evidence,
+      scene: selectScene(state.person, day, state.facts),
+      arrival: evidence.slice(state.evidence.length)
+    };
   }
 
-  function finish(state) {
-    const missing = goalChecks(state).filter(check => !check.complete);
-    const won = missing.length === 0;
+  function finish(person, facts, choice) {
+    const missed = goalChecks(person, facts).filter(check => !check.complete);
+    const won = choice.finishes && missed.length === 0;
+    const tip = missed[0]?.retry;
     return {
-      won, label: won ? 'Goal reached' : 'Goal missed',
-      title: won ? state.person.ending.won : state.person.ending.missed,
-      reason: missing.map(check => check.missed).join(' ')
+      won, label: won ? 'Goals reached' : 'Saturday plan missed',
+      title: won ? person.ending.won : person.ending.missed,
+      missed: missed.map(check => check.task),
+      feedback: won ? '' : typeof tip === 'function' ? tip(facts) : tip ?? choice.retry
     };
   }
 
@@ -73,16 +88,23 @@ const WeekGame = (() => {
     if (state.phase === 'result' && move === 'next') return nextDay(state, [...state.moves, move]);
     const choice = options(state).find(option => option.id === move);
     if (!choice) return null;
-    const facts = { ...state.facts, ...choice.changes };
-    const evidence = addEvidence(state.evidence, choice.evidence, state.day);
+    const changes = typeof choice.changes === 'function' ? choice.changes(state.facts) : choice.changes;
+    const facts = { ...state.facts, ...changes };
+    const notes = typeof choice.evidence === 'function' ? choice.evidence(state.facts) : choice.evidence;
+    const evidence = addEvidence(state.evidence, notes, state.day);
+    const before = goalChecks(state.person, state.facts);
     const turn = {
-      day: state.day, id: choice.id, label: choice.label,
+      day: state.day, scene: state.scene.id, id: choice.id, label: choice.label,
       text: typeof choice.result === 'function' ? choice.result(state.facts) : choice.result,
-      outside: state.person.scenes[state.day].outside?.text ?? '',
-      effects: evidence.slice(state.evidence.length)
+      outside: state.scene.outside ?? '', arrival: state.arrival,
+      effects: evidence.slice(state.evidence.length), tomorrow: choice.tomorrow,
+      reopened: goalChecks(state.person, facts).filter((check, index) => before[index].complete && !check.complete)
+        .map(check => check.task)
     };
-    return { ...state, facts, evidence, turns: [...state.turns, turn], phase: 'result',
-      outcome: state.day === goalDay ? finish(state) : null, moves: [...state.moves, move] };
+    return {
+      ...state, facts, evidence, turns: [...state.turns, turn], phase: 'result', moves: [...state.moves, move],
+      outcome: state.day === goalDay ? finish(state.person, facts, choice) : null
+    };
   }
 
   function snapshot(state) {
@@ -105,17 +127,16 @@ const WeekGame = (() => {
       for (let ancestor = index; ancestor >= 0; ancestor = state.evidence[ancestor].parent) chain.unshift(state.evidence[ancestor]);
       return chain;
     });
-    return chains.reduce((best, chain) => {
-      const coverage = entries => new Set(entries.map(entry => entry.area)).size;
-      return coverage(chain) > coverage(best) || (coverage(chain) === coverage(best) && chain.length >= best.length) ? chain : best;
-    }, []);
+    const coverage = entries => new Set(entries.map(entry => entry.area)).size;
+    return chains.reduce((best, chain) => coverage(chain) > coverage(best) ||
+      (coverage(chain) === coverage(best) && chain.length >= best.length) ? chain : best, []);
   }
 
   function view(state) {
-    const scene = state.person.scenes[state.day];
-    const setup = typeof scene.setup === 'function' ? scene.setup(state.facts, goalReady(state)) : scene.setup;
-    return { scene, setup, checks: goalChecks(state), ready: goalReady(state), choices: options(state),
-      result: state.phase === 'result' ? state.turns.at(-1) : null, outcome: state.outcome };
+    return {
+      scene: state.scene, checks: goalChecks(state.person, state.facts, Boolean(state.outcome)), choices: options(state),
+      arrival: state.arrival, result: state.phase === 'result' ? state.turns.at(-1) : null, outcome: state.outcome
+    };
   }
 
   return { cast, days, goalDay, areas, start, options, step, snapshot, restore, view, connection, unlockAfter, restoreProgress, isUnlocked };

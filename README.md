@@ -14,9 +14,9 @@ Then open [the local game](http://127.0.0.1:8765/). To host the game as a static
 
 ## Play and compare
 
-Start with Jay. Each character is trying to do one thing that matters to them on Saturday. Reach their goal to unlock the next character, in the order Jay, Ari, Sam, Mika, and Noor. Each decision has an illustration of the situation before you act.
+Start with Jay, then unlock Ari, Sam, Mika, and Noor by completing each Saturday plan. Jay has two goals, Ari, Sam, and Mika have three each, and Noor has four. The illustrated goal cards show what is still to do, in progress, or ready.
 
-Some choices take away one chance and leave another way forward. Other changes come from outside the character’s control. By the end of Friday, the goal panel shows which parts of the Saturday plan are ready. Even when the goal is out of reach, the character can choose how to respond. The recap shows what happened and how connected factors contributed to it.
+Each day has one slot for an action. Earlier choices can open a different scene, make a new option available, or leave a goal needing another check. Some Saturday plans use a backup arranged earlier in the week. A missed plan offers a reason, a concrete idea for the retry, and a recap of how the week unfolded.
 
 Trusted-adult support is available from Help. The recap includes a decision journal and reflection prompts.
 
@@ -30,17 +30,17 @@ Pilot on school devices with Grade 5 students, including students developing Eng
 
 | Week | Monday | Tuesday | Wednesday | Thursday | Friday | Saturday |
 | --- | --- | --- | --- | --- | --- | --- |
-| Jay | Sleep and time with friends | Tiredness, planning, asking for help | Adapting when rain changes a shared space | Taking turns or following through | Prioritising when two things still need doing | Enjoying shared play or making another plan |
-| Ari | Sleep and creative interests | Focus, worry, and finding a place to practise | Support when the usual room is unavailable | Taking a break, practising, or talking to a friend | Choosing a smaller task or confirming a time | Sharing music or adapting after a missed plan |
-| Sam | Noticing body changes and seeking a comfortable fit | Using support to prepare for an activity | Finding another way to build after a tap breaks | Making space for a friend’s needs and your own | Prioritising materials or time together | Sharing responsibility or keeping a next step |
-| Mika | Asking for feedback after uncertainty | Choosing how much to tell a friend | Adjusting when lunch is cut short | Asking for a fresh point of view or agreeing on a time | Checking one word or making a plan together | Taking turns or trying again another time |
-| Noor | Choosing to create or ask for feedback | Confidence, uncertainty, and getting a reader | Adapting to a crowded room | Asking permission and setting a boundary | Choosing what to share or when to meet | Sharing on agreed terms or keeping work private |
+| Jay | Sleep and time with friends | Early loan or an office backup | Adapting when rain changes a shared space | Collecting the spare or meeting Mika | Checking the setup or finishing an open goal | Sharing the time they saved |
+| Ari | Sleep, music, and an invitation | Rehearsing or booking a room | Keeping a version or trying a portable player | Managing one break for music and a friend | Finishing a rehearsal, a time, or a place | Listening indoors or setting up outside |
+| Sam | Noticing body changes and getting a comfortable fit | Gathering supplies or testing a step | Finding a dry build after a tap breaks | Sharing time with Noor or using the workshop | Testing a design or collecting dry materials | Starting with a tested step or testing together |
+| Mika | Asking for feedback or inviting a partner | Choosing how much to tell a friend | Preserving a fresh reader slot when lunch is cut short | Checking a clue or agreeing on hints | Packing for a swap or finishing the plan | Using an agreed hint plan |
+| Noor | Trying a short comic or changing the ending | Finding a reader or setting a time | Adapting a reader check to a crowded room | Asking who could see a photo and choosing how to share | Checking a copy or agreeing on paper | Sharing on agreed terms or keeping work private |
 
 ## Implementation and checks
 
-- `content.js` holds five authored weeks, their opportunities, and the different outcomes. `engine.js` derives choices and results from a versioned choice history.
-- `app.js` saves the current run, character unlocks, the most recent previous run per character, and sound preferences under `balance-v8`. The redesigned stories start with new runs. Sound preferences carry forward.
-- Run `node tests.js` to enumerate decision screens and complete branches, check recoveries and missed goals, replay each turn, and verify that every route has a traceable three-factor connection.
+- `content.js` defines the goals, scene variants, choices, and delayed consequences for each week. `engine.js` reconstructs the chosen route from a versioned choice history.
+- `app.js` saves the current run, character unlocks, the most recent previous run per character, and sound preferences under `balance-v9`. Unlocks and sound carry forward from the previous edition. The revised stories start with fresh runs and recaps.
+- Run `node tests.js` to enumerate all routes, measure win rates under uniformly random play, and check recoveries, Saturday outcomes, replay, causal chains, and storage fallback.
 - Update the shared asset version in `index.html` when releasing HTML, JavaScript, or CSS changes.
 
 The low-poly WebP illustrations were created with ImageGen. The MP3s were generated locally using synthesized oscillators and shaped noise.

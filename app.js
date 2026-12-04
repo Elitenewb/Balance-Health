@@ -18,9 +18,9 @@ let clip;
 const prior = new Map();
 for (const person of WeekGame.cast) {
   const previous = WeekGame.restore(saved?.prior?.[person.id]);
-  if (previous?.phase === 'summary' && previous.person === person) prior.set(person.id, previous);
+  if (previous?.outcome && previous.person === person) prior.set(person.id, previous);
 }
-let clearedCount = WeekGame.restoreProgress(saved?.clearedCount ?? previousEdition?.clearedCount);
+let clearedCount = WeekGame.restoreProgress(saved?.clearedCount ?? previousEdition?.clearedCount, [restored, ...prior.values()]);
 let run = restored && WeekGame.isUnlocked(restored.person.id, clearedCount) ? restored : null;
 let screen = run ? 'week' : 'home';
 readButton.hidden = !speech;
@@ -120,10 +120,10 @@ function home() {
   </section>
   <section class="choose-cast" aria-labelledby="cast-title">
     <h2 id="cast-title">Choose a character</h2>
-    <p class="cast-instructions">Start with Jay. Complete the Saturday plan to unlock the next character.</p>
+    <p class="cast-instructions">Start with Jay. Each successful Saturday plan unlocks the next character.</p>
     <ol class="cast-grid">${WeekGame.cast.map((person, index) => {
       const locked = !WeekGame.isUnlocked(person.id, clearedCount);
-      const status = locked ? `Finish ${WeekGame.cast[index - 1].name}’s Saturday plan to unlock` : index < clearedCount ? 'Week cleared' : 'Ready to play';
+      const status = locked ? `Win ${WeekGame.cast[index - 1].name}’s week to unlock` : index < clearedCount ? 'Week cleared' : 'Ready to play';
       return `<li><button type="button" class="cast-card" data-action="start:${person.id}"${locked ? ' disabled' : ''}>
         ${art(person.id)}<span><strong>${person.name}</strong><small>${escapeText(person.interest)}</small><small class="cast-status">${escapeText(status)}</small></span>
         <i aria-hidden="true">${locked ? '🔒' : '↗'}</i>
@@ -214,20 +214,22 @@ function endingView() {
   const { won } = outcome;
   const nextCharacter = nextCharacterCard();
   const replay = button(won ? 'Replay this week' : 'Try the week again', `start:${run.person.id}`, won ? 'secondary' : 'primary');
-  const readRecap = button('See what led here', 'move:next', won && !nextCharacter ? 'primary' : 'secondary');
-  return `<div class="week-ending-layout${nextCharacter ? ' has-next-character' : ''}">
-  <section class="ending-screen readable ${won ? 'goal-met' : 'goal-missed'}" aria-labelledby="ending-title">
+  const cast = button('Choose a character', 'cast', won && !nextCharacter ? 'primary' : 'secondary');
+  return `<div class="readable"><div class="week-ending-layout${nextCharacter ? ' has-next-character' : ''}">
+  <section class="ending-screen ${won ? 'goal-met' : 'goal-missed'}" aria-labelledby="ending-title">
     <div class="ending-copy">
       <p class="ending-status"><strong>${escapeText(outcome.label)}</strong><span aria-hidden="true">·</span> Saturday</p>
       <h1 id="ending-title" tabindex="-1">${escapeText(outcome.title)}</h1>
+      <p class="ending-goal">${escapeText(run.person.goal)}</p>
       <p class="ending-story">${escapeText(run.turns.at(-1).text)}</p>
       ${missedPlan(outcome)}
     </div>
     <div class="ending-visual" aria-hidden="true">
       ${art(won ? run.person.artifact : 'empty-table', '', true)}
     </div>
-    <div class="ending-actions">${readRecap + replay}</div>
-  </section>${nextCharacter}</div>`;
+    <div class="ending-actions">${replay + cast}</div>
+  </section>${nextCharacter}</div>
+  ${recap()}</div>`;
 }
 
 function turnList(turns) {
@@ -239,24 +241,19 @@ function turnList(turns) {
 }
 
 function recap() {
-  const { person, outcome } = run;
+  const { person } = run;
   const earlier = prior.get(person.id);
   const outside = run.turns.find(turn => turn.outside)?.outside;
   const chain = WeekGame.connection(run).slice(0, 5);
-  const nextCharacter = nextCharacterCard();
-  return `<div class="week-ending-layout${nextCharacter ? ' has-next-character' : ''}">
-  <section class="recap-card readable${outcome.won ? '' : ' week-lost'}">
-    <div class="recap-main"><div class="recap-copy"><p class="scene-day">${escapeText(person.name)}’s week</p>
-      <h1 tabindex="-1">${escapeText(outcome.label)}</h1><p>${escapeText(person.goal)}</p>
-      </div>${art(person.artifact, 'recap-art', true)}</div>
-    ${missedPlan(outcome)}
-    ${earlier ? `<p class="previous-result">Last try · ${escapeText(earlier.outcome.label)}</p>` : ''}
-    <div class="recap-turns"><h2>How things changed</h2>
-      <ol class="connection-chain">${chain.map(entry=>`<li><strong>${WeekGame.areas[entry.area]}</strong><p>${escapeText(entry.text)}</p></li>`).join('')}</ol>
-    </div>
+  return `<section class="recap-card" aria-labelledby="recap-title">
+    <h2 id="recap-title">How things changed</h2>
+    <ol class="connection-chain" role="list">${chain.map(entry => `<li>
+      <img class="wellbeing-icon" src="assets/art/wellbeing/${entry.area}.png" width="38" height="38" alt="" decoding="async">
+      <div><strong>${WeekGame.areas[entry.area]}</strong><p>${escapeText(entry.text)}</p></div>
+    </li>`).join('')}</ol>
     ${outside ? `<p class="recap-outside"><strong>Outside ${escapeText(person.name)}’s control</strong> ${escapeText(outside)}</p>` : ''}
-    <div class="actions">${button('Replay this week', `start:${person.id}`, nextCharacter ? 'secondary' : 'primary')}${button('Choose a character', 'cast')}</div>
-  </section>${nextCharacter}</div>
+    ${earlier ? `<p class="previous-result">Last try · ${escapeText(earlier.outcome.label)}</p>` : ''}
+  </section>
   <section class="review-panel" aria-label="Review the week">
     <details class="week-detail"><summary>Read the decision journal</summary>${turnList(run.turns)}</details>
     <details class="week-detail"><summary>Explain the links</summary><p class="reflection-prompt">How did the first change lead to the next two? What could ${escapeText(person.name)} try next time, and why?</p>
@@ -265,7 +262,7 @@ function recap() {
 }
 
 function render(focus = '') {
-  app.innerHTML = screen === 'home' ? home() : run.phase === 'summary' ? recap() : run.outcome ? endingView() : weekView();
+  app.innerHTML = screen === 'home' ? home() : run.outcome ? endingView() : weekView();
   if (!storageAvailable) app.insertAdjacentHTML('afterbegin', '<p class="storage-message">Saving is unavailable. Keep this tab open to continue your week.</p>');
   soundButton.textContent = sound ? 'Sound on' : 'Sound off';
   soundButton.setAttribute('aria-pressed', String(sound));
@@ -283,7 +280,7 @@ function startWeek(id) {
   if (!WeekGame.isUnlocked(id, clearedCount)) return;
   const next = WeekGame.start(id);
   if (!next || (run && !run.outcome && !window.confirm('Start another week and replace this unfinished run?'))) return;
-  if (run?.outcome) prior.set(run.person.id, run.phase === 'summary' ? run : WeekGame.step(run, 'next'));
+  if (run?.outcome) prior.set(run.person.id, run);
   speech?.cancel();
   run = next;
   screen = 'week';
@@ -293,6 +290,7 @@ function startWeek(id) {
 }
 
 function move(choice) {
+  if (run?.outcome) return;
   const next = WeekGame.step(run, choice);
   if (!next) return;
   speech?.cancel();
@@ -301,7 +299,7 @@ function move(choice) {
   save();
   render(choice === 'next' || run.outcome ? 'page' : 'result');
   if (choice === 'next') {
-    if (run.phase !== 'summary') playSound('turn');
+    playSound('turn');
   } else if (run.outcome) {
     playSound(run.outcome.won ? 'finish' : 'spend');
   } else playSound('flip');

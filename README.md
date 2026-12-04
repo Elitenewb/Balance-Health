@@ -16,7 +16,7 @@ Then open [the local game](http://127.0.0.1:8765/). To host the game as a static
 
 Start with Jay, then unlock Ari, Sam, Mika, and Noor by completing each Saturday plan. Jay has two goals, Ari, Sam, and Mika have three each, and Noor has four. The illustrated goal cards show what is still to do, in progress, or ready.
 
-Each day has one slot for an action. Earlier choices can open a different scene, make a new option available, or leave a goal needing another check. Some Saturday plans use a backup arranged earlier in the week. A missed plan offers a reason, a concrete idea for the retry, and a recap of how the week unfolded.
+Each day has one slot for an action. Earlier choices can open a different scene, make a new option available, or leave a goal needing another check. Some Saturday plans use a backup arranged earlier in the week. A missed plan offers a reason and a concrete idea for the retry. The illustrated recap appears below every Saturday ending.
 
 Trusted-adult support is available from Help. The recap includes a decision journal and reflection prompts.
 
@@ -43,7 +43,7 @@ Pilot on school devices with Grade 5 students, including students developing Eng
 - Run `node tests.js` to enumerate all routes, measure win rates under uniformly random play, and check recoveries, Saturday outcomes, replay, causal chains, and storage fallback.
 - Update the shared asset version in `index.html` when releasing HTML, JavaScript, or CSS changes.
 
-The low-poly WebP illustrations were created with ImageGen. The MP3s were generated locally using synthesized oscillators and shaped noise.
+The low-poly WebP illustrations and transparent wellbeing icons were created with ImageGen. The MP3s were generated locally using synthesized oscillators and shaped noise.
 
 <details>
 <summary>ImageGen prompt for the empty showcase table</summary>

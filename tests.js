@@ -108,6 +108,9 @@ assert.ok(Game.view(jaySaturday).checks.every(goal => goal.complete));
 const jayMissed = day(jaySaturday, 'make-another-plan');
 assert.equal(jayMissed.outcome.won, false);
 assert.match(jayMissed.outcome.feedback, /walk/);
+assert.equal(Game.restoreProgress(0, [jayMissed, play(...wins[1])]), 0);
+assert.equal(Game.restoreProgress(0, [play(...wins[1]), play(...wins[0]), play(...wins[3])]), 2);
+assert.equal(Game.restoreProgress(2, [jayMissed]), 2);
 
 const saturdayBackups = [
   ['ari', 'place', 'courtyard', ...recoveries[1].slice(1, -1)],
@@ -261,6 +264,7 @@ function bootGame(storage) {
   const readAloud = { hidden: false };
   const elements = {
     '#app': app, '[data-action="audio"]': sound, '#read': readAloud,
+    '#cast-title': { focus() {} },
     '#result-title': { focus() {}, scrollIntoView() {} }
   };
   let click;
@@ -293,6 +297,42 @@ const migrated = bootGame({
 assert.equal(migrated.sound.textContent, 'Sound on');
 assert.match(migrated.app.innerHTML, /Play Mika’s week/);
 assert.doesNotMatch(migrated.app.innerHTML, /Continue your week/);
+
+const stored = new Map();
+const storage = { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value) };
+const castStatus = (game, id) => {
+  const card = game.app.innerHTML.match(new RegExp(`class="cast-card" data-action="start:${id}"([^>]*)>`));
+  assert.ok(card, `${id} appears on the character screen`);
+  return card[1] === ' disabled';
+};
+const live = bootGame(storage);
+assert.deepEqual(Array.from(Game.cast, ({ id }) => castStatus(live, id)), [false, true, true, true, true]);
+live.action('start:ari');
+assert.match(live.app.innerHTML, /Choose a character/);
+live.action('start:jay');
+for (const move of jayMissed.moves.slice(0, -1)) live.action(`move:${move}`);
+assert.match(live.app.innerHTML, /class="ending-screen goal-missed"[\s\S]*class="recap-card"/);
+assert.match(live.app.innerHTML, /class="retry-feedback"/);
+assert.match(live.app.innerHTML, /wellbeing\/\w+\.png/);
+assert.doesNotMatch(live.app.innerHTML, /data-action="move:next"/);
+const reloaded = bootGame(storage);
+assert.match(reloaded.app.innerHTML, /How things changed/);
+reloaded.action('cast');
+assert.equal(castStatus(reloaded, 'ari'), true);
+reloaded.action('start:jay');
+for (const move of play(...wins[0]).moves.slice(0, -1)) reloaded.action(`move:${move}`);
+assert.match(reloaded.app.innerHTML, /class="ending-screen goal-met"[\s\S]*class="recap-card"/);
+assert.match(reloaded.app.innerHTML, /Last try · Saturday plan missed/);
+assert.match(reloaded.app.innerHTML, /Next character[\s\S]*Play Ari’s week/);
+const afterWin = bootGame(storage);
+afterWin.action('cast');
+assert.equal(castStatus(afterWin, 'ari'), false);
+assert.equal(castStatus(afterWin, 'sam'), true);
+
+const legacyEnding = bootGame({
+  getItem: key => key === 'balance-v9' ? JSON.stringify({ current: Game.snapshot(jayMissed) }) : null
+});
+assert.match(legacyEnding.app.innerHTML, /class="ending-screen goal-missed"[\s\S]*class="recap-card"/);
 
 console.table(report);
 console.log(`PASS: ${report.reduce((sum, week) => sum + week.runs, 0)} complete routes, replay at every step, goal progression, unlocks and storage fallback.`);

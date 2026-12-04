@@ -26,11 +26,14 @@ const WeekGame = (() => {
   }
 
   function unlockAfter(cleared, state) {
-    return state?.outcome?.won && cast[cleared]?.id === state.person.id ? cleared + 1 : cleared;
+    return state?.outcome?.won === true && cast[cleared]?.id === state.person.id ? cleared + 1 : cleared;
   }
 
-  function restoreProgress(savedCount) {
-    return Number.isInteger(savedCount) && savedCount >= 0 && savedCount <= cast.length ? savedCount : 0;
+  function restoreProgress(savedCount, runs = []) {
+    let cleared = Number.isInteger(savedCount) && savedCount >= 0 && savedCount <= cast.length ? savedCount : 0;
+    const winners = new Set(runs.filter(run => run?.outcome?.won === true).map(run => run.person.id));
+    while (cast[cleared] && winners.has(cast[cleared].id)) cleared++;
+    return cleared;
   }
 
   function isUnlocked(id, clearedCount) {
